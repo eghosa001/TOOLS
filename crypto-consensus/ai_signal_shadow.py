@@ -147,7 +147,7 @@ def call_openai(snapshot: dict, api_key: str, model: str) -> dict:
         for piece in item.get("content", []):
             if piece.get("type") == "output_text":
                 texts.append(piece["text"])
-    if answer.get("status") != "completed" or not texts:
+    if answer.get("status") != "completed" or not texts or not answer.get("id") or not answer.get("model"):
         raise ValueError("No valid completed model prediction")
     parsed = validate_response(json.loads("".join(texts)))
     parsed["model"] = answer.get("model", model)
@@ -195,7 +195,10 @@ def score_history(state: dict, candles: list, now_ms: int) -> dict:
 
 
 def build_report(state: dict) -> dict:
-    valid = [s for s in state.get("signals", []) if s.get("status") == "valid_ai_signal"]
+    records = state.get("signals", [])
+    claimed = [s for s in records if s.get("status") == "valid_ai_signal"]
+    valid = [s for s in claimed if s.get("response_id") and s.get("model") and
+             s.get("ai_signal") in ("BUY", "SELL", "HOLD")]
     resolved = [s for s in valid if isinstance(s.get("result"), dict)]
     active = [s for s in resolved if s["ai_signal"] in ("BUY", "SELL")]
     alignment = [s for s in active if s["baseline_side"] != 0]
@@ -205,6 +208,15 @@ def build_report(state: dict) -> dict:
         "does_not_modify_10_vote_strategy": True,
         "observed_candles": len(state.get("signals", [])),
         "actual_ai_calls": len(valid),
+        "unverified_claimed_signals": len(claimed) - len(valid),
+        "unavailable_no_call_records": sum(str(s.get("status", "")).startswith("unavailable") for s in records),
+        "first_verified_signal_utc": min((s["issued_utc"] for s in valid), default=None),
+        "latest_verified_signal_utc": max((s["issued_utc"] for s in valid), default=None),
+        "latest_recorded_candle_end_utc": max((s["candle_end_utc"] for s in records), default=None),
+        "matched_ai_correct_after_cost": sum(s["result"]["ai_hypothetical_net_pct"] > 0 for s in alignment),
+        "matched_baseline_correct_after_cost": sum(s["result"]["baseline_hypothetical_net_pct"] > 0 for s in alignment),
+        "matched_ai_accuracy_pct": means([100.0 if s["result"]["ai_hypothetical_net_pct"] > 0 else 0.0 for s in alignment]),
+        "matched_baseline_accuracy_pct": means([100.0 if s["result"]["baseline_hypothetical_net_pct"] > 0 else 0.0 for s in alignment]),
         "resolved_ai_calls": len(resolved),
         "resolved_directional_calls": len(active),
         "resolved_agreement_opportunities": len(alignment),
@@ -290,7 +302,12 @@ def markdown(report: dict) -> str:
         "Missing API access means no signal, never a fabricated HOLD or a claimed win.\n\n"
         "| Metric | Observation |\n|---|---:|\n"
         f"| Historical market candles recorded | {report['observed_candles']} |\n"
-        f"| Actual OpenAI signal calls | {report['actual_ai_calls']} |\n"
+        f"| Actual OpenAI signal calls (response ID present) | {report['actual_ai_calls']} |\n"
+        f"| Unavailable, no model call | {report['unavailable_no_call_records']} |\n"
+        f"| Claimed signals without provider evidence | {report['unverified_claimed_signals']} |\n"
+        f"| First verified signal (UTC) | {report['first_verified_signal_utc'] or 'None'} |\n"
+        f"| Matched actionable calls | {report['resolved_agreement_opportunities']} |\n"
+        f"| Matched correct calls after cost (AI / baseline) | {report['matched_ai_correct_after_cost']} / {report['matched_baseline_correct_after_cost']} |\n"
         f"| AI calls with a completed next candle | {report['resolved_ai_calls']} |\n"
         f"| BUY/SELL calls with resolved outcomes | {report['resolved_directional_calls']} |\n"
         f"| AI BUY/SELL correct after estimated cost | {report['ai_correct_after_model_cost']} |\n"
