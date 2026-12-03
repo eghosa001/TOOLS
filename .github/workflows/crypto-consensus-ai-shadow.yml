@@ -1,6 +1,8 @@
 name: Crypto ETH - ChatGPT 11th shadow vote (no trade access)
-# Automatic runs paused to limit account usage; use Run workflow when needed.
+# Scheduled paper-only monitoring; manual dispatch retained.
 on:
+  schedule:
+    - cron: '23 0,1,12,13 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -34,14 +36,11 @@ jobs:
       - name: Record newest fully closed ETH candle as an optional AI shadow vote
         env:
           PYTHONPATH: crypto-consensus
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          ENABLE_PAID_OPENAI_SIGNALS: ${{ vars.ENABLE_PAID_OPENAI_SIGNALS }}
-          OPENAI_SIGNAL_MODEL: ${{ vars.OPENAI_SIGNAL_MODEL }}
+          ENABLE_PAID_OPENAI_SIGNALS: 'false'
         run: |
           set -euo pipefail
           if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             python crypto-consensus/ai_signal_shadow.py \
-              --allow-paid-api \
               --state crypto-consensus/ai_shadow_state.json \
               --report-md crypto-consensus/ai_shadow_report.md \
               --report-json crypto-consensus/ai_shadow_report.json
