@@ -1,6 +1,8 @@
 name: Crypto consensus - ETH public forward PAPER
-# Automatic runs paused to limit account usage; use Run workflow when needed.
+# Scheduled paper-only monitoring; manual dispatch retained.
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -53,6 +55,7 @@ jobs:
           git add crypto-consensus/forward_paper_state.json crypto-consensus/forward_paper_report.md crypto-consensus/forward_paper_report.json crypto-consensus/weekly_paper_report.md crypto-consensus/weekly_paper_report.json
           if ! git diff --cached --quiet; then
             git commit -m "paper: record frozen ETH futures observation [skip ci]"
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
       - name: Attach one-off forward observation evidence
