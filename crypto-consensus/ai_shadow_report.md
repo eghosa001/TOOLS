@@ -4,8 +4,13 @@ The AI signal **never changes the protected strategy, orders or stake**. Missing
 
 | Metric | Observation |
 |---|---:|
-| Historical market candles recorded | 0 |
-| Actual OpenAI signal calls | 0 |
+| Historical market candles recorded | 1 |
+| Actual OpenAI signal calls (response ID present) | 0 |
+| Unavailable, no model call | 1 |
+| Claimed signals without provider evidence | 0 |
+| First verified signal (UTC) | None |
+| Matched actionable calls | 0 |
+| Matched correct calls after cost (AI / baseline) | 0 / 0 |
 | AI calls with a completed next candle | 0 |
 | BUY/SELL calls with resolved outcomes | 0 |
 | AI BUY/SELL correct after estimated cost | 0 |

@@ -1,4 +1,21 @@
 {
-  "signals": [],
+  "signals": [
+    {
+      "ai_confidence": null,
+      "ai_signal": null,
+      "baseline_buy_votes": 2,
+      "baseline_side": -1,
+      "candle_end_ms": 1796385600000,
+      "candle_end_utc": "2026-12-04T12:00:00+00:00",
+      "input_sha256": "270614b00e7e6b6a744bc5d2643cdef08bbcddbd92b9079c3f38074abd48f704",
+      "issued_ms": 1796390920542,
+      "issued_utc": "2026-12-04T13:28:40.542000+00:00",
+      "model": null,
+      "rationale": "No OpenAI API call was made",
+      "reference_price": 1578.5,
+      "result": null,
+      "status": "unavailable_no_paid_api_opt_in"
+    }
+  ],
   "version": 1
 }
