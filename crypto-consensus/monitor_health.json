@@ -1,0 +1,35 @@
+{
+  "generated_at_utc": "2026-12-04T09:11:25.440000+00:00",
+  "market": {
+    "exchange_timestamp_utc": "2026-12-04T09:11:26.232000+00:00",
+    "note": "Current quote only; does not establish past stop or funding outcomes.",
+    "observed_at_utc": "2026-12-04T09:11:26.349000+00:00",
+    "quote": 1544.4,
+    "quote_beyond_recorded_stop": false,
+    "status": "public_quote_observed"
+  },
+  "paper": {
+    "age_hours": 212.081,
+    "elapsed_full_hours_since_observation": 212,
+    "last_observation_utc": "2026-11-25T13:06:34.915000+00:00",
+    "last_recorded_equity_usd_not_current": 150.229213,
+    "permanent_risk_lock": false,
+    "position_open_in_ledger": true,
+    "recorded_losses": 0,
+    "recorded_risk_events": 0,
+    "status": "manual_reconciliation_required"
+  },
+  "safety": "Diagnostic only. No fills, balance resets, historical votes, orders or model calls.",
+  "shadow": {
+    "captured_expired_windows_since_restart": 0,
+    "coverage_start_utc": "2026-12-04T00:00:00+00:00",
+    "expected_expired_windows_since_restart": 1,
+    "genuine_response_id_records": 0,
+    "historical_pre_restart_coverage": "not established",
+    "last_recorded_candle_end_utc": null,
+    "missed_expired_windows_since_restart": 1,
+    "resolved_verified_signals": 0,
+    "unavailable_records": 0,
+    "unverified_valid_signal_records": 0
+  }
+}
