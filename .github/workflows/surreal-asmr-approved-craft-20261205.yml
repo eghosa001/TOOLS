@@ -1,0 +1,118 @@
+name: Surreal ASMR - five approved craft uploads (one-time)
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/surreal-asmr-approved-craft-20261205.yml"
+permissions:
+  contents: read
+concurrency:
+  group: surreal-asmr-approved-craft-20261205
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install uploader and thumbnail tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip -q install google-api-python-client google-auth pillow
+      - name: Verify approved assets and publish to exact channel
+        env:
+          YOUTUBE_OAUTH_CLIENT_JSON: ${{ secrets.YOUTUBE_OAUTH_CLIENT_JSON }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          cat > publish_batch.py <<'PY'
+          import os,json,hashlib,pathlib,subprocess,sys,time
+          from google.auth.transport.requests import Request
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          from googleapiclient.errors import HttpError
+          from PIL import Image,ImageDraw,ImageFont,ImageOps
+          P=pathlib.Path('publish_asmr'); P.mkdir(exist_ok=True)
+          items=json.loads("[{\"key\":\"glass_full\",\"id\":\"67abb3cf-7388-46eb-9250-2f1b357bcc0d\",\"sha\":\"dd9757f65124cdae4032edd76a45209a10768ef0932fc2a8ac2f667118ffade1\",\"size\":23574176,\"short\":false,\"time\":54,\"headline\":\"MOLTEN GLASS\",\"title\":\"Glassblowing ASMR | Molten Glass, Hissing & Real Workshop Sounds\",\"topic\":\"Watch a glassblower shape glowing molten glass using traditional tools. Hear the hiss of cooling tools, the furnace ambience and delicate contact sounds.\",\"tags\":[\"glassblowing ASMR\",\"glass blowing ASMR\",\"molten glass\",\"glass making\",\"glass craftsmanship\",\"glassblowing sounds\",\"hissing sounds\",\"workshop ASMR\",\"glass forming\",\"traditional craftsmanship\",\"ASMR\",\"unintentional ASMR\",\"real sound ASMR\",\"satisfying sounds\",\"relaxing ASMR\",\"craft ASMR\",\"oddly satisfying\",\"natural sounds\",\"Surreal ASMR\"],\"url\":\"https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/67abb3cf-7388-46eb-9250-2f1b357bcc0d.mp4\",\"description\":\"Watch a glassblower shape glowing molten glass using traditional tools. Hear the hiss of cooling tools, the furnace ambience and delicate contact sounds.\\n\\nHeadphones recommended. Authentic recorded sound, no added music. Edited for sound clarity, pacing and framing by Surreal ASMR.\\n\\nSource: Sounds of Changes, Konrad Gutkowski and Jonathan Nicolai. Glass blowing forming the body, part2. https://commons.wikimedia.org/wiki/File:Glass_blowing_forming_the_body,_part2.webm — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).\\n\\n#ASMR #UnintentionalASMR #SatisfyingSounds #Glassblowing\"},{\"key\":\"glass_short\",\"id\":\"60d742ca-1e6c-449a-bbb4-72b63521503e\",\"sha\":\"ab849f2be260b79378e9e2bb6c8a726f4baa00f0b36e37fcddb8e9f4c166db5b\",\"size\":4778331,\"short\":true,\"time\":15,\"headline\":\"MOLTEN GLASS\",\"title\":\"Molten Glass Shaping ASMR | Real Glassblowing Sounds #Shorts\",\"topic\":\"Glowing glass meets traditional tools in this 34-second glassblowing highlight. Listen to the natural workshop sounds.\",\"tags\":[\"glassblowing ASMR\",\"molten glass\",\"glass shaping\",\"glass making\",\"glass blowing sounds\",\"hissing ASMR\",\"craftsmanship ASMR\",\"satisfying glass\",\"ASMR shorts\",\"ASMR\",\"unintentional ASMR\",\"real sound ASMR\",\"satisfying sounds\",\"relaxing ASMR\",\"craft ASMR\",\"oddly satisfying\",\"natural sounds\",\"Surreal ASMR\"],\"url\":\"https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/60d742ca-1e6c-449a-bbb4-72b63521503e.mp4\",\"description\":\"Glowing glass meets traditional tools in this 34-second glassblowing highlight. Listen to the natural workshop sounds.\\n\\nHeadphones recommended. Authentic recorded sound, no added music. Edited for sound clarity, pacing and framing by Surreal ASMR.\\n\\nSource: Sounds of Changes, Konrad Gutkowski and Jonathan Nicolai. Glass blowing forming the body, part2. https://commons.wikimedia.org/wiki/File:Glass_blowing_forming_the_body,_part2.webm — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).\\n\\n#ASMR #UnintentionalASMR #SatisfyingSounds #Glassblowing #Shorts\"},{\"key\":\"pottery_full\",\"id\":\"9c3ce42c-6f4c-49d2-a36d-87044c26795e\",\"sha\":\"e5c04b19a55a1dceea9d74d27835daabbc8a55a902b9209a980043c8de18b6f3\",\"size\":95416335,\"short\":false,\"time\":500,\"headline\":\"CLAY TO POT\",\"title\":\"From Clay to Pot ASMR | Traditional Ghanaian Pottery (Real Sounds)\",\"topic\":\"Follow a potter in northern Ghana as she shapes raw clay into a smooth pot by hand. Enjoy the gentle handling sounds and the final shaped vessel. This recording shows shaping, not kiln firing.\",\"tags\":[\"pottery ASMR\",\"clay ASMR\",\"clay pot making\",\"handmade pottery\",\"Ghanaian pottery\",\"traditional pottery\",\"clay shaping\",\"African craftsmanship\",\"pottery sounds\",\"hand building clay\",\"satisfying transformation\",\"ASMR\",\"unintentional ASMR\",\"real sound ASMR\",\"satisfying sounds\",\"relaxing ASMR\",\"craft ASMR\",\"oddly satisfying\",\"natural sounds\",\"Surreal ASMR\"],\"url\":\"https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/9c3ce42c-6f4c-49d2-a36d-87044c26795e.mp4\",\"description\":\"Follow a potter in northern Ghana as she shapes raw clay into a smooth pot by hand. Enjoy the gentle handling sounds and the final shaped vessel. This recording shows shaping, not kiln firing.\\n\\nHeadphones recommended. Authentic recorded sound, no added music. Edited for sound clarity, pacing and framing by Surreal ASMR.\\n\\nSource: daSupremo, Pottery 02.webm, Wikimedia Commons. https://commons.wikimedia.org/wiki/File:Pottery_02.webm — CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This edited version is also available under CC BY-SA 4.0: https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/9c3ce42c-6f4c-49d2-a36d-87044c26795e.mp4\\n\\n#ASMR #UnintentionalASMR #SatisfyingSounds #PotteryASMR\"},{\"key\":\"pottery_short\",\"id\":\"c6982e79-e804-4708-9483-e5fab34627dc\",\"sha\":\"88a9db3ae51bdb2588eb2ec24c6c1fb37e6b6105ef719c0adf654f25a823c24e\",\"size\":19225105,\"short\":true,\"time\":35,\"headline\":\"CLAY TO POT\",\"title\":\"Clay to Pot in 40 Seconds | Satisfying Pottery ASMR #Shorts\",\"topic\":\"Raw clay becomes a shaped pot in five satisfying moments from a traditional Ghanaian pottery session.\",\"tags\":[\"pottery ASMR\",\"clay ASMR\",\"clay pot transformation\",\"handmade pottery\",\"African pottery\",\"Ghana pottery\",\"pottery making\",\"satisfying clay\",\"ASMR shorts\",\"ASMR\",\"unintentional ASMR\",\"real sound ASMR\",\"satisfying sounds\",\"relaxing ASMR\",\"craft ASMR\",\"oddly satisfying\",\"natural sounds\",\"Surreal ASMR\"],\"url\":\"https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/c6982e79-e804-4708-9483-e5fab34627dc.mp4\",\"description\":\"Raw clay becomes a shaped pot in five satisfying moments from a traditional Ghanaian pottery session.\\n\\nHeadphones recommended. Authentic recorded sound, no added music. Edited for sound clarity, pacing and framing by Surreal ASMR.\\n\\nSource: daSupremo, Pottery 02.webm, Wikimedia Commons. https://commons.wikimedia.org/wiki/File:Pottery_02.webm — CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This edited version is also available under CC BY-SA 4.0: https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/c6982e79-e804-4708-9483-e5fab34627dc.mp4\\n\\n#ASMR #UnintentionalASMR #SatisfyingSounds #PotteryASMR #Shorts\"},{\"key\":\"forge_short\",\"id\":\"54cd4e09-8843-41da-948a-95eb96faa045\",\"sha\":\"1ee99d078ee426330056baf541adbb06ecd614f7fa2061176c93771c97d2ec3f\",\"size\":6548734,\"short\":true,\"time\":17,\"headline\":\"THE FORGE\",\"title\":\"Traditional Blacksmith ASMR | Hammer & Forge Sounds #Shorts\",\"topic\":\"A brief look inside a traditional Finnish forge, with authentic blacksmithing sounds and carefully softened audio peaks. This is an activity highlight rather than a finished-product reveal.\",\"tags\":[\"blacksmith ASMR\",\"forge ASMR\",\"blacksmithing\",\"hammer sounds\",\"metalworking ASMR\",\"anvil sounds\",\"Finnish blacksmith\",\"traditional forge\",\"workshop sounds\",\"ASMR shorts\",\"ASMR\",\"unintentional ASMR\",\"real sound ASMR\",\"satisfying sounds\",\"relaxing ASMR\",\"craft ASMR\",\"oddly satisfying\",\"natural sounds\",\"Surreal ASMR\"],\"url\":\"https://d2ol7oe51mr4n9.cloudfront.net/user_3KdWpuNzrU4I4JXokiW6lLNr1fO/54cd4e09-8843-41da-948a-95eb96faa045.mp4\",\"description\":\"A brief look inside a traditional Finnish forge, with authentic blacksmithing sounds and carefully softened audio peaks. This is an activity highlight rather than a finished-product reveal.\\n\\nHeadphones recommended. Authentic recorded sound, no added music. Edited for sound clarity, pacing and framing by Surreal ASMR.\\n\\nSource: Sounds of Changes, Antti Makkonen, Blacksmith Working at Möhkön Ruukki. https://commons.wikimedia.org/wiki/File:Blacksmith_Working_at_M%C3%B6hk%C3%B6n_Ruukki.webm — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).\\n\\n#ASMR #UnintentionalASMR #SatisfyingSounds #Blacksmithing #Shorts\"}]")
+          cfg=json.loads(os.environ['YOUTUBE_OAUTH_CLIENT_JSON']); cfg=cfg.get('installed') or cfg.get('web') or cfg
+          creds=Credentials(token=None,refresh_token=os.environ['YOUTUBE_REFRESH_TOKEN'],token_uri=cfg.get('token_uri','https://oauth2.googleapis.com/token'),client_id=cfg['client_id'],client_secret=cfg['client_secret'])
+          creds.refresh(Request()); yt=build('youtube','v3',credentials=creds,cache_discovery=False)
+          owner=yt.channels().list(part='id,snippet,contentDetails',mine=True).execute().get('items',[])
+          assert len(owner)==1 and owner[0]['id']=='UC9PFLzcnIYHVGy_svH86jyw' and owner[0]['snippet']['title']=='Surreal ASMR','WRONG_CHANNEL_ABORT'
+          print('VERIFIED Surreal ASMR UC9PFLzcnIYHVGy_svH86jyw',flush=True)
+          uploads=owner[0]['contentDetails']['relatedPlaylists']['uploads']
+          existing={}
+          token=None
+          while True:
+           page=yt.playlistItems().list(part='snippet',playlistId=uploads,maxResults=50,pageToken=token).execute()
+           for x in page.get('items',[]): existing[x['snippet']['title']]=x['snippet']['resourceId']['videoId']
+           token=page.get('nextPageToken')
+           if not token: break
+          # Preflight all approved files and thumbnails before any video is uploaded.
+          for x in items:
+           p=P/(x['key']+'.mp4'); thumb=P/(x['key']+'.jpg')
+           subprocess.run(['curl','-fLsS','--retry','2','--max-time','180',x['url'],'-o',str(p)],check=True)
+           assert p.stat().st_size==x['size'] and hashlib.sha256(p.read_bytes()).hexdigest()==x['sha'],'MASTER_MISMATCH '+x['key']
+           subprocess.run(['ffmpeg','-v','error','-y','-ss',str(x['time']),'-i',str(p),'-frames:v','1',str(P/'frame.png')],check=True)
+           w,h=(720,1280) if x['short'] else (1280,720)
+           im=ImageOps.fit(Image.open(P/'frame.png').convert('RGB'),(w,h))
+           overlay=Image.new('RGBA',(w,h)); d=ImageDraw.Draw(overlay)
+           band=230 if x['short'] else 165
+           for j in range(band): d.line((0,j,w,j),fill=(10,12,16,int(215*(1-j/band))))
+           im=Image.alpha_composite(im.convert('RGBA'),overlay); d=ImageDraw.Draw(im)
+           font='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'; size=61 if x['short'] else 70
+           f=ImageFont.truetype(font,size)
+           while d.textbbox((0,0),x['headline'],font=f)[2]>w-80:
+            size-=2; f=ImageFont.truetype(font,size)
+           d.text((40,35),x['headline'],font=f,fill='#ffffff',stroke_width=2,stroke_fill='#181818')
+           d.text((43,42+size),'REAL SOUNDS  |  ASMR',font=ImageFont.truetype(font,26 if x['short'] else 31),fill='#f4cc80')
+           im.convert('RGB').save(thumb,quality=91,optimize=True)
+           assert thumb.stat().st_size<2000000
+           print('PRECHECK_OK',x['key'],flush=True)
+          results=[]
+          for x in items:
+           key=x['key']; row={'key':key,'title':x['title']}
+           try:
+            vid=existing.get(x['title'])
+            if vid: print('DUPLICATE_GUARD: existing title '+key,flush=True)
+            else:
+             body={'snippet':{'title':x['title'],'description':x['description'],'tags':x['tags'],'categoryId':'24','defaultLanguage':'en'},'status':{'privacyStatus':'public','selfDeclaredMadeForKids':False,'containsSyntheticMedia':False}}
+             req=yt.videos().insert(part='snippet,status',body=body,media_body=MediaFileUpload(str(P/(key+'.mp4')),mimetype='video/mp4',chunksize=8*1024*1024,resumable=True),notifySubscribers=False)
+             out=None
+             while out is None:
+              _,out=req.next_chunk(num_retries=3)
+             vid=out['id']
+            row['video_id']=vid; row['url']='https://www.youtube.com/watch?v='+vid
+            print('UPLOADED',key,vid,flush=True)
+            try:
+             yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(str(P/(key+'.jpg')),mimetype='image/jpeg')).execute(num_retries=2)
+             row['thumbnail']='accepted'
+            except HttpError as e: row['thumbnail']='rejected HTTP '+str(e.resp.status)
+            v=yt.videos().list(part='id,snippet,status',id=vid).execute().get('items',[])
+            if len(v)!=1 or v[0]['snippet']['channelId']!='UC9PFLzcnIYHVGy_svH86jyw': raise RuntimeError('Upload verification failed')
+            row['privacy']=v[0]['status'].get('privacyStatus'); row['upload_status']=v[0]['status'].get('uploadStatus'); row['tag_count']=len(v[0]['snippet'].get('tags',[]))
+            if row['privacy']!='public': row['warning']='YouTube has not confirmed public visibility'
+           except HttpError as e:
+            row['error']='YouTube HTTP '+str(e.resp.status); print('UPLOAD_ERROR',key,row['error'],flush=True)
+           except Exception as e:
+            row['error']=type(e).__name__; print('UPLOAD_ERROR',key,row['error'],flush=True)
+           results.append(row)
+           (P/'result.json').write_text(json.dumps(results,indent=2))
+           print('VERIFIED_RESULT',json.dumps(row),flush=True)
+          print('BATCH_RESULT',json.dumps(results),flush=True)
+          if any(r.get('privacy')!='public' for r in results): sys.exit(1)
+          
+          PY
+          python publish_batch.py
+      - name: Retain results and thumbnail evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surreal-asmr-craft-upload-evidence
+          path: |
+            publish_asmr/result.json
+            publish_asmr/*.jpg
+          retention-days: 14
