@@ -1,0 +1,121 @@
+name: Ninefold 1080p layered rendering benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ninefold-1080p-benchmark.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ninefold-graphics
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Install orchestration SDK and fetch pinned Godot release
+        run: |
+          python -m pip install 'daytona[v0-sdk]>=2,<3'
+          curl -fL --retry 2 --max-time 180 https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sha256sum /tmp/godot/Godot_v4.6-stable_linux.x86_64
+      - name: Test real software graphics in disposable CPU sandbox
+        env:
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+        run: |
+          python - <<'PY'
+          from daytona import Daytona
+          from daytona.v0 import CreateSandboxFromSnapshotParams
+          from pathlib import Path
+          import uuid, time, json, hashlib
+          c=Daytona().v0
+          s=None
+          start=time.monotonic()
+          name="ninefold-benchmark-"+uuid.uuid4().hex[:10]
+          project='''config_version=5
+          [application]
+          config/name="Ninefold Technical Qualification"
+          run/main_scene="res://test.tscn"
+          [display]
+          window/size/viewport_width=1920
+          window/size/viewport_height=1080
+          [rendering]
+          renderer/rendering_method="gl_compatibility"
+          textures/default_filters/use_nearest_mipmap_filter=false
+          '''
+          scene='''[gd_scene load_steps=2 format=3]
+          [ext_resource type="Script" path="res://test.gd" id="1"]
+          [node name="TechnicalTest" type="Node2D"]
+          script = ExtResource("1")
+          '''
+          gd='''extends Node2D
+          var tick: int = 0
+          var planes: Array[ImageTexture] = []
+          func _ready() -> void:
+              for i in range(5):
+                  var im := Image.create(1920,1080,false,Image.FORMAT_RGBA8)
+                  im.fill(Color(0,0,0,0))
+                  for j in range(20):
+                      var w: int = 96
+                      var y: int = (i*190+j*19)%900
+                      var h: int = mini(1080-y,180)
+                      im.fill_rect(Rect2i(j*w,y,w,h),Color(0.12+0.1*i,0.18+0.03*i,0.25+0.02*i,0.7))
+                  planes.append(ImageTexture.create_from_image(im))
+          func _process(_delta: float) -> void:
+              tick += 1
+              queue_redraw()
+              if tick >= 120:
+                  get_tree().quit()
+          func _draw() -> void:
+              draw_rect(Rect2(0,0,1920,1080), Color("#263c52"))
+              draw_rect(Rect2(0,500,1920,220), Color("#486b63"))
+              draw_circle(Vector2(1000,150),70,Color("#e9c781"),true,-1,true)
+              for i in range(planes.size()):
+                  var offset: float = -0.12 * float(tick) * float(i+1)
+                  draw_texture(planes[i],Vector2(offset,0))
+                  draw_texture(planes[i],Vector2(1920.0+offset,0))
+              var x: float = 80.0 + 12.0 * float(tick)
+              draw_circle(Vector2(x,440),35,Color("#e8b38c"),true,-1,true)
+              draw_line(Vector2(60,600),Vector2(1220,600),Color.WHITE,4,true)
+          '''
+          try:
+              s=c.create(CreateSandboxFromSnapshotParams(name=name,snapshot="daytona-large",public=False,labels={"project":"ninefold-tide","purpose":"benchmark"},auto_stop_interval=10,auto_delete_interval=0,ttl_minutes=15),timeout=90)
+              print("SANDBOX_CREATED",s.id,flush=True)
+              def run(cmd,timeout=90):
+                  r=s.process.exec(cmd,timeout=timeout)
+                  print(r.result,flush=True)
+                  if r.exit_code!=0: raise RuntimeError("Remote command failed: "+str(r.exit_code))
+                  return r.result
+              run("mkdir -p /tmp/ninefold-test && id && cat /etc/os-release && cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max")
+              binary=Path("/tmp/godot/Godot_v4.6-stable_linux.x86_64").read_bytes()
+              s.fs.upload_file(binary,"/tmp/godot")
+              for filename,content in [("project.godot",project),("test.tscn",scene),("test.gd",gd)]:
+                  s.fs.upload_file(content.encode(),"/tmp/ninefold-test/"+filename)
+              run("chmod +x /tmp/godot && /tmp/godot --version && command -v xvfb-run && command -v ffmpeg && ldd /tmp/godot | grep 'not found' || true")
+              run("sudo -n apt-get update -qq && sudo -n apt-get install -y -qq libgl1-mesa-dri libglx-mesa0 mesa-utils xauth >/tmp/mesa-install.log 2>&1 || { tail -40 /tmp/mesa-install.log; exit 1; }",timeout=180)
+              run("LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1920x1080x24' glxinfo -B")
+              t=time.monotonic()
+              run("cd /tmp/ninefold-test && /usr/bin/time -v env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1920x1080x24' /tmp/godot --path . --rendering-method gl_compatibility --audio-driver Dummy --write-movie /tmp/ninefold-test/probe.avi --fixed-fps 24 --disable-vsync --quit-after 120",timeout=120)
+              elapsed=time.monotonic()-t
+              run("test $(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 /tmp/ninefold-test/probe.avi) = 120 && ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate -of json /tmp/ninefold-test/probe.avi && ffmpeg -v error -y -i /tmp/ninefold-test/probe.avi -frames:v 1 /tmp/ninefold-test/first.png && ffmpeg -v error -y -ss 1 -i /tmp/ninefold-test/probe.avi -frames:v 1 /tmp/ninefold-test/later.png && ffmpeg -v error -i /tmp/ninefold-test/probe.avi -f null -")
+              out=Path("qualification");out.mkdir(exist_ok=True)
+              for f in ("first.png","later.png"):
+                  (out/f).write_bytes(s.fs.download_file("/tmp/ninefold-test/"+f))
+              assert (out/"first.png").read_bytes()!=(out/"later.png").read_bytes(),"Frames identical"
+              (out/"metrics.json").write_text(json.dumps({"render_wall_seconds":elapsed,"expected_frames":120,"resolution":[1920,1080],"fps":24,"technical_probe_only":True},indent=2))
+              print("GRAPHICS_PROBE_PASS",elapsed,flush=True)
+          finally:
+              if s is not None:
+                  c.delete(s,timeout=60,wait=True)
+                  print("SANDBOX_DELETED",flush=True)
+              print("ELAPSED_SECONDS",round(time.monotonic()-start,1),flush=True)
+          PY
+      - name: Save technical evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ninefold-graphics-qualification
+          path: qualification/
+          if-no-files-found: warn
+          retention-days: 3
