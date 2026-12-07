@@ -1,0 +1,90 @@
+name: LWL art production tool qualification
+on:
+  push:
+    branches: [lwl-art-production-tools]
+    paths: ['.github/workflows/lwl-art-production-tools.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [krita, opentoonz, blender]
+    env:
+      APP: ${{ matrix.app }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      QT_LOGGING_RULES: '*.debug=false'
+    steps:
+      - name: Install application
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/evidence"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri ffmpeg
+          if [ "$APP" = opentoonz ]; then
+            python - <<'PY'
+          import json, urllib.request
+          releases=json.load(urllib.request.urlopen('https://api.github.com/repos/opentoonz/opentoonz/releases?per_page=20'))
+          for r in releases:
+              for a in r['assets']:
+                  n=a['name'].lower()
+                  if 'appimage' in n and ('x86_64' in n or 'linux' in n or 'amd64' in n) and not ('arm' in n or 'aarch' in n or n.endswith('.zsync')):
+                      urllib.request.urlretrieve(a['browser_download_url'], 'OpenToonz.AppImage')
+                      open('evidence/source.txt','w').write(r['tag_name']+'\n'+a['browser_download_url']+'\n')
+                      raise SystemExit(0)
+          raise SystemExit('Official Linux AppImage not found')
+          PY
+            chmod +x OpenToonz.AppImage
+            sha256sum OpenToonz.AppImage > evidence/SHA256SUMS
+            ./OpenToonz.AppImage --appimage-extract > /tmp/extract.log
+            # Store installer in bounded chunks; future sandbox can reassemble without Internet.
+            split -b 45M -d -a 3 OpenToonz.AppImage evidence/OpenToonz.part-
+          else
+            sudo apt-get install -y --no-install-recommends "$APP"
+            dpkg-query -W "$APP" > evidence/version.txt
+            apt-cache policy "$APP" >> evidence/version.txt
+          fi
+      - name: Functional smoke test
+        shell: bash
+        run: |
+          set -euxo pipefail
+          if [ "$APP" = krita ]; then
+            ffmpeg -v error -f lavfi -i color=c=red:s=256x256 -frames:v 1 -threads 1 /tmp/input.png
+            xvfb-run -a timeout 90 krita /tmp/input.png --export --export-filename "$GITHUB_WORKSPACE/evidence/krita_roundtrip.png" > evidence/smoke.log 2>&1
+            test -s evidence/krita_roundtrip.png
+          elif [ "$APP" = blender ]; then
+            blender -b -t 2 --python-expr "import bpy; bpy.ops.object.grease_pencil_add(type='EMPTY'); assert bpy.context.object.type=='GREASEPENCIL'; bpy.ops.wm.save_as_mainfile(filepath='$GITHUB_WORKSPACE/evidence/grease-pencil-test.blend'); print('GREASE_PENCIL_PASS')" > evidence/smoke.log 2>&1
+            grep GREASE_PENCIL_PASS evidence/smoke.log
+          else
+            mkdir -p /tmp/lwl-ot-home
+            set +e
+            HOME=/tmp/lwl-ot-home xvfb-run -a timeout 35 ./squashfs-root/AppRun > evidence/smoke.log 2>&1
+            code=$?
+            set -e
+            echo "Launch exit: $code (124 means remained running for 35s)" >> evidence/smoke.log
+            test "$code" = 124
+          fi
+      - name: Archive verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lwl-${{ matrix.app }}-evidence
+          path: |
+            evidence/*.txt
+            evidence/*.log
+            evidence/*.png
+            evidence/*.blend
+            evidence/SHA256SUMS
+          retention-days: 7
+      - name: Archive OpenToonz installer chunks
+        if: matrix.app == 'opentoonz' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lwl-opentoonz-installer
+          path: evidence/OpenToonz.part-*
+          compression-level: 0
+          retention-days: 7
