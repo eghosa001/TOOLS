@@ -1,0 +1,60 @@
+name: LWL OpenToonz recovery
+on:
+  push:
+    branches: [lwl-art-production-tools]
+    paths: ['.github/workflows/lwl-opentoonz-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  opentoonz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - name: Install and launch OpenToonz
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libxcb-cursor0
+          gh api repos/opentoonz/opentoonz/releases/tags/v1.8.0 > /tmp/release.json
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/release.json'))
+          names=[a['name'] for a in r['assets']]
+          print(names)
+          open('evidence/release-assets.txt','w').write('\n'.join(names))
+          match=next((a for a in r['assets'] if 'appimage' in a['name'].lower() and not a['name'].lower().endswith('.zsync') and 'arm' not in a['name'].lower() and 'aarch' not in a['name'].lower()),None)
+          if match: open('/tmp/download-url','w').write(match['browser_download_url'])
+          PY
+          if test -s /tmp/download-url; then
+            curl -fL --retry 2 "$(cat /tmp/download-url)" -o OpenToonz.AppImage
+            chmod +x OpenToonz.AppImage
+            sha256sum OpenToonz.AppImage > evidence/SHA256SUMS
+            cp /tmp/download-url evidence/source-url.txt
+            ./OpenToonz.AppImage --appimage-extract >/tmp/extract.log
+            set +e
+            xvfb-run -a timeout 30 ./squashfs-root/AppRun > evidence/smoke.log 2>&1
+            rc=$?
+            set -e
+          else
+            sudo apt-get install -y flatpak
+            flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+            flatpak install --user --noninteractive -y flathub io.github.OpenToonz
+            flatpak info --user io.github.OpenToonz > evidence/version.txt
+            set +e
+            xvfb-run -a timeout 30 flatpak run --user io.github.OpenToonz > evidence/smoke.log 2>&1
+            rc=$?
+            set -e
+          fi
+          echo "Launch exit: $rc (124 means remained running)" >> evidence/smoke.log
+          test "$rc" = 124
+      - name: Save evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lwl-opentoonz-recovery-evidence
+          path: evidence/
+          retention-days: 7
