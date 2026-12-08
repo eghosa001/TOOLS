@@ -10,13 +10,15 @@ const { chromium } = require("playwright");
       headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"]
     });
     const page = context.pages()[0] || await context.newPage();
-    const response = await page.goto("https://labs.google/fx/tools/flow", {
-      waitUntil: "domcontentloaded", timeout: 45000
+    const started = Date.now();
+    const response = await page.goto(process.env.FLOW_URL || "https://flow.google.com/", {
+      waitUntil: "commit", timeout: 8000
     });
+    await page.waitForLoadState("domcontentloaded", {timeout: 8000});
     const title = await page.title();
     console.log(JSON.stringify({
       browser: "chromium", ramGiB: Math.round(os.totalmem()/2**30*10)/10,
-      httpStatus: response?.status(), origin: new URL(page.url()).origin,
+      elapsedMs: Date.now() - started, httpStatus: response?.status(), origin: new URL(page.url()).origin,
       title, authenticated: "not tested", generation: "not attempted"
     }, null, 2));
     if (!response || response.status() >= 400) process.exitCode = 1;
