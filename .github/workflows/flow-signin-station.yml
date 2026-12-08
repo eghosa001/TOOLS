@@ -1,0 +1,55 @@
+name: Prepare private Flow sign-in station
+on:
+  push:
+    branches: [flow-portable-sandbox]
+    paths: ['.github/workflows/flow-signin-station.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: flow-daytona-persistent
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install --quiet 'daytona[v0-sdk]>=2,<3'
+      - name: Prepare two private sign-in launchers
+        run: |
+          python - <<'PY'
+          from daytona import Daytona
+          from pathlib import Path
+          import base64
+          code = base64.b64encode(Path("flow-portable/interactive_login.py").read_bytes()).decode()
+          with Daytona() as root:
+              s = next(x for x in root.v0.list() if x.name == "flow-portable-worker")
+              if str(s.state).lower().split(".")[-1] != "started":
+                  s.start(timeout=60)
+              s.set_public(False)
+              s.set_autostop_interval(20)
+              try:
+                  cmd = (
+                      'set -eu; umask 077; mkdir -p "$HOME/flow-portable" "$HOME/Desktop"; '
+                      f"printf %s '{code}' | base64 -d > \"$HOME/flow-portable/interactive_login.py\"; "
+                      'python3 -m venv "$HOME/flow-portable/login-venv"; '
+                      '"$HOME/flow-portable/login-venv/bin/pip" -q install playwright cryptography; '
+                      'if ! command -v chromium >/dev/null && ! command -v google-chrome >/dev/null; then "$HOME/flow-portable/login-venv/bin/python" -m playwright install chromium; fi; '
+                      'for i in 0 1; do f="$HOME/Desktop/Flow-Account-$i.desktop"; '
+                      'printf "[Desktop Entry]\\nType=Application\\nName=Flow Account %s\\nExec=%s/flow-portable/login-venv/bin/python %s/flow-portable/interactive_login.py %s\\nTerminal=true\\nIcon=web-browser\\n" "$i" "$HOME" "$HOME" "$i" > "$f"; chmod 700 "$f"; done; '
+                      'echo TWO_LAUNCHERS_READY'
+                  )
+                  result = s.process.exec(cmd, timeout=150)
+                  if result.exit_code != 0:
+                      raise RuntimeError("Browser setup failed: " + result.result[-500:])
+                  s.computer_use.start()
+                  print("TWO_LAUNCHERS_READY; private desktop started")
+                  print("Sandbox:", s.name)
+                  print("Idle auto-stop: 20 minutes")
+              except Exception:
+                  s.stop(timeout=60)
+                  raise
+          PY
