@@ -27,7 +27,10 @@ async function main(){
  try{
   const response=await rl.question('Sign in on Google itself. When the actual signed-in Flow workspace is visible, type SAVE: ');
   if(response.trim()!=='SAVE')return;
-  if(new URL(page.url()).hostname==='accounts.google.com')throw Error('Google sign-in is not complete.');
+  const current=new URL(page.url());
+  const onFlow=current.protocol==='https:'&&(current.hostname==='flow.google.com'||(current.hostname==='labs.google'&&/\/flow(?:\/|$)/.test(current.pathname)));
+  if(!onFlow)throw Error('Flow workspace is not loaded; no account state was saved.');
+  if(await page.getByRole('button',{name:/^(sign in|log in)$/i}).first().isVisible().catch(()=>false))throw Error('Google sign-in is not complete; no account state was saved.');
   await vault.save(root,account,await ctx.storageState({indexedDB:true}),key);
   console.log('Encrypted backup registered for account '+account+'; real cross-provider sign-in still requires verification.');
  }finally{rl.close();}
