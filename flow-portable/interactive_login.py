@@ -5,11 +5,11 @@ import json
 import os
 import shutil
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("account", type=int, choices=[0,1])
+    parser.add_argument("account", type=int, choices=range(20))
     args=parser.parse_args()
     os.umask(0o077)
     root=Path.home()/"flow-auth-export"
@@ -24,7 +24,10 @@ def main():
         try:
             context=browser.new_context()
             page=context.new_page()
-            page.goto("https://labs.google/fx/tools/flow",wait_until="domcontentloaded")
+            try:
+                page.goto("https://flow.google.com/",wait_until="commit",timeout=8000)
+            except PlaywrightTimeout:
+                print("Navigation pending; continue in the browser or reload manually.")
             print("Sign in directly on the official Google page. Finish any Google verification normally.")
             print("When you can see the signed-in Flow workspace, return to this terminal.")
             if input("Type SAVE to retain your browser state (anything else cancels): ").strip() != "SAVE":
