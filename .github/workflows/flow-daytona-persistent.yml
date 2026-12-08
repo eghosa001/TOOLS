@@ -1,0 +1,62 @@
+name: Flow persistent Daytona worker
+on:
+  push:
+    branches: [flow-portable-sandbox]
+    paths: ['.github/workflows/flow-daytona-persistent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: flow-daytona-persistent
+  cancel-in-progress: false
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+    steps:
+      - name: Install controller
+        run: python -m pip install --quiet 'daytona[v0-sdk]>=2,<3'
+      - name: Create or reuse persistent worker and verify stop/start
+        run: |
+          python - <<'PY'
+          from daytona import Daytona
+          from daytona.v0 import CreateSandboxFromSnapshotParams
+          import secrets
+          name = "flow-portable-worker"
+          with Daytona() as root:
+              api = root.v0
+              matches = [s for s in api.list() if s.name == name]
+              if len(matches) > 1:
+                  raise RuntimeError("Multiple named workers; refusing to choose")
+              if matches:
+                  s = matches[0]
+                  if str(s.state).lower().split(".")[-1] == "started":
+                      raise RuntimeError("Worker already running; refusing to interrupt it")
+                  s.start(timeout=60)
+              else:
+                  s = api.create(CreateSandboxFromSnapshotParams(
+                      name=name, ephemeral=False, auto_stop_interval=5,
+                      auto_delete_interval=-1, public=False
+                  ), timeout=60)
+              try:
+                  token = secrets.token_hex(16)
+                  result = s.process.exec(
+                      'umask 077; mkdir -p "$HOME/flow-portable/profiles" "$HOME/flow-portable/jobs" "$HOME/flow-portable/downloads"; '
+                      'chmod 700 "$HOME/flow-portable" "$HOME/flow-portable/profiles" "$HOME/flow-portable/jobs" "$HOME/flow-portable/downloads"; '
+                      f'printf %s {token} > "$HOME/flow-portable/.persistence-probe"',
+                      timeout=20)
+                  if result.exit_code:
+                      raise RuntimeError("Could not initialize private workspace")
+                  s.stop(timeout=60)
+                  s.start(timeout=60)
+                  result = s.process.exec('cat "$HOME/flow-portable/.persistence-probe"', timeout=20)
+                  if result.exit_code or result.result.strip() != token:
+                      raise RuntimeError("Persistent disk verification failed")
+                  print("PERSISTENCE PASS: same worker files survived stop/start")
+                  print("Worker:", s.name)
+              finally:
+                  s.stop(timeout=60)
+                  print("Worker stopped; disk retained. No video generated.")
+          PY
