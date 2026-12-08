@@ -1,12 +1,12 @@
 /* Provider-neutral account selection and owner-approved registration.
  * Run on a trusted interactive browser host for enrollment; no credential fields.
  */
-const {chromium}=require('playwright');
+
 const vault=require('./vault.cjs');
 const readline=require('node:readline/promises');
 const path=require('node:path');
 const os=require('node:os');
-const url='https://labs.google/fx/tools/flow';
+const url='https://flow.google.com/';
 async function main(){
  const [mode,account]=process.argv.slice(2);
  const root=process.env.FLOW_VAULT_DIR||path.join(os.homedir(),'flow-auth-vault');
@@ -15,11 +15,13 @@ async function main(){
  const key=process.env.FLOW_VAULT_KEY;
  if(!key)throw Error('Supply FLOW_VAULT_KEY through private secret injection, never a command argument.');
  if(mode==='register'&&(await vault.list(root)).includes(account))throw Error('Account already registered; use a distinct ID or deliberately replace the old backup.');
+ const {chromium}=require('playwright');
  const browser=await chromium.launch({headless:mode==='open'&&process.env.FLOW_HEADLESS==='1'});
  try{
  const ctx=mode==='register'?await browser.newContext({acceptDownloads:true}):await vault.openAccount(browser,root,account,key);
  const page=await ctx.newPage();
- await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+ try { await page.goto(url,{waitUntil:'commit',timeout:8000}); }
+ catch(e) { if(e.name!=='TimeoutError') throw e; console.error('Flow navigation pending; browser remains available for interactive login.'); if(mode==='open'&&process.env.FLOW_HEADLESS==='1') throw e; }
  if(mode==='register'){
  const rl=readline.createInterface({input:process.stdin,output:process.stdout});
  try{
