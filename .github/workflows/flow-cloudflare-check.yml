@@ -1,0 +1,41 @@
+name: Flow Cloudflare browser access check
+on:
+  push:
+    branches: [flow-portable-sandbox]
+    paths: ['.github/workflows/flow-cloudflare-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ALT: ${{ secrets.CF_API_TOKEN }}
+      CF_BROWSER: ${{ secrets.CLOUDFLARE_BROWSER_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_ALT_ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - name: Check existing credentials without disclosure or browser creation
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error
+          token=os.getenv('CF_BROWSER') or os.getenv('CF_TOKEN') or os.getenv('CF_ALT')
+          account=os.getenv('CF_ACCOUNT') or os.getenv('CF_ALT_ACCOUNT')
+          if not token:
+              print('CLOUDFLARE_TOKEN_NOT_AVAILABLE'); raise SystemExit(0)
+          print('CLOUDFLARE_TOKEN_AVAILABLE')
+          def req(path):
+              request=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,headers={'Authorization':'Bearer '+token})
+              try:
+                  with urllib.request.urlopen(request,timeout=15) as r: return r.status,json.load(r)
+              except urllib.error.HTTPError as e: return e.code,{}
+          if not account:
+              code,data=req('/accounts')
+              accounts=data.get('result',[])
+              if code==200 and len(accounts)==1: account=accounts[0]['id']
+              else:
+                  print('ACCOUNT_ID_UNAVAILABLE'); raise SystemExit(0)
+          code,data=req('/accounts/'+account+'/browser-run/sessions')
+          print('BROWSER_RUN_HTTP_STATUS',code)
+          PY
