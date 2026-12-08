@@ -1,0 +1,49 @@
+name: Flow vault verification
+on:
+  push:
+    branches: [flow-portable-sandbox]
+    paths: ['.github/workflows/flow-vault-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify account vault with configured secret
+        env:
+          FLOW_VAULT_KEY: ${{ secrets.FLOW_VAULT_KEY }}
+        shell: bash
+        run: |
+          set -eu
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs/promises');
+          const os = require('node:os');
+          const path = require('node:path');
+          const vault = require('./flow-portable/vault.cjs');
+          (async () => {
+            const key = process.env.FLOW_VAULT_KEY;
+            if (!key || key.length < 32) throw new Error('Vault secret is absent or too short');
+            console.log('PASS: vault secret available (value not displayed)');
+            const root = await fs.mkdtemp(path.join(os.tmpdir(),'flow-check-'));
+            const restored = await fs.mkdtemp(path.join(os.tmpdir(),'flow-restore-'));
+            try {
+              const a = {cookies:[],origins:[{origin:'https://example.invalid',localStorage:[{name:'synthetic',value:'account-zero'}]}]};
+              const b = {cookies:[],origins:[{origin:'https://example.invalid',localStorage:[{name:'synthetic',value:'account-one'}]}]};
+              await vault.save(root,'0',a,key);
+              await vault.save(root,'1',b,key);
+              await fs.cp(root,restored,{recursive:true});
+              await fs.rm(root,{recursive:true,force:true});
+              assert.deepEqual(await vault.load(restored,'0',key),a);
+              assert.deepEqual(await vault.load(restored,'1',key),b);
+              assert.deepEqual(await vault.list(restored),['0','1']);
+              console.log('PASS: two isolated encrypted test profiles recovered after original directory deletion');
+            } finally {
+              await fs.rm(root,{recursive:true,force:true});
+              await fs.rm(restored,{recursive:true,force:true});
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
