@@ -15,3 +15,12 @@ For Daytona, install `daytona[v0-sdk]>=2,<3` in a secure controller, configure D
 5. Keep Oracle intact until the above tests pass. No background generation, new account creation, or provider spending is enabled by this branch.
 
 No keys, cookies, passwords, or session profiles should be committed.
+
+## Fast recovery design (target under five minutes, not yet certified)
+
+- GitHub is the permanent source of the bootstrap and readiness scripts. A fresh Higgsfield workspace does not need to be configured manually: stage these two files and run `bash bootstrap.sh`.
+- Daytona uses a single dedicated private worker named `flow-portable-worker`, not a new sandbox for every job. The provisioning workflow verifies a stop/start cycle with a non-sensitive marker and stops the worker afterwards. It never deletes the worker or logs credentials. Stopped disk can incur storage charges.
+- A successful filesystem test does not establish Google session persistence. Sign in through a private, authorized browser interface and verify the session after restarting the same worker.
+- Higgsfield's workspace expires. Do not keep the only copy of a Google session or pending job state there. A cross-provider restore needs an approved private encrypted storage destination, separate key management, and a real Google session restore test. Do not upload browser profiles to GitHub or public artifacts.
+- The Daytona account check succeeded using the existing repository secret DAYTONA_API_KEY. No secret value was retrieved or printed.
+- Existing Oracle worker stays unchanged until a real generation and verified Drive upload succeed on both alternatives.
