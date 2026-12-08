@@ -15,14 +15,9 @@ async function main(){
  const key=process.env.FLOW_VAULT_KEY;
  if(!key)throw Error('Supply FLOW_VAULT_KEY through private secret injection, never a command argument.');
  if(mode==='register'&&(await vault.list(root)).includes(account))throw Error('Account already registered; use a distinct ID or deliberately replace the old backup.');
- const profileRoot=process.env.FLOW_PROFILE_ROOT||path.join(os.homedir(),'flow-portable-profiles');
- const profileDir=path.join(profileRoot,'account-'+account);
- await require('node:fs/promises').mkdir(profileDir,{recursive:true,mode:0o700});
- const launchOptions={headless:mode==='open'&&process.env.FLOW_HEADLESS==='1'};
+ const browser=await chromium.launch({headless:mode==='open'&&process.env.FLOW_HEADLESS==='1'});
  try{
- const ctx=mode==='register'
-   ?await chromium.launchPersistentContext(profileDir,{...launchOptions,acceptDownloads:true})
-   :await chromium.launchPersistentContext(profileDir,{...launchOptions,acceptDownloads:true,storageState:await vault.load(root,account,key)});
+ const ctx=mode==='register'?await browser.newContext({acceptDownloads:true}):await vault.openAccount(browser,root,account,key);
  const page=await ctx.newPage();
  await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
  if(mode==='register'){
@@ -42,6 +37,6 @@ async function main(){
  try{await rl.question('Press Enter to close. ');}finally{rl.close();}
  }
  }
- }finally{await ctx?.close();}
+ }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});
