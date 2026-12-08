@@ -1,3 +1,15 @@
+> # CANONICAL FLOW + DAYTONA SETUP — USE THIS ONE
+> 
+> **The real Daytona connection is the Daytona MCP connection already attached to this ChatGPT project.** Do not substitute a disposable GitHub Actions sandbox, a Ninefold test, or a newly created worker for that connected instance.
+>
+> **Canonical repository path:** branch `flow-portable-sandbox`, directory `flow-portable/`.
+> **Persistent worker name used by the helper workflow:** `flow-portable-worker`.
+> **Do not run disposable Daytona commissioning tests for Google sign-in.** The misleading `ninefold-daytona-check.yml` and `ninefold-daytona-commission.yml` workflows have been removed from this branch and from `main`.
+>
+> GitHub workflows in this branch are helper/maintenance scripts; they are **not** the Daytona MCP connection itself. Always operate the existing connected Daytona instance first and verify its exact worker identity before making changes.
+>
+> ---
+>
 # Portable Google Flow worker migration
 
 Status: Higgsfield browser readiness passed (8 GiB, Chromium/Playwright 1.63.0, HTTP 200, Google Flow title). No authenticated session or generation has been tested. Daytona readiness is not executed; account access and a compatible snapshot are required.
