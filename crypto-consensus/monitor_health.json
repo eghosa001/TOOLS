@@ -1,16 +1,16 @@
 {
-  "generated_at_utc": "2026-12-18T06:38:58.076000+00:00",
+  "generated_at_utc": "2026-12-18T13:55:52.512000+00:00",
   "market": {
-    "exchange_timestamp_utc": "2026-12-18T06:38:56.602000+00:00",
+    "exchange_timestamp_utc": "2026-12-18T13:55:46.091000+00:00",
     "note": "Current quote only; does not establish past stop or funding outcomes.",
-    "observed_at_utc": "2026-12-18T06:38:59.028000+00:00",
-    "quote": 1427.3,
+    "observed_at_utc": "2026-12-18T13:55:53.447000+00:00",
+    "quote": 1424.1,
     "quote_beyond_recorded_stop": false,
     "status": "public_quote_observed"
   },
   "paper": {
-    "age_hours": 545.54,
-    "elapsed_full_hours_since_observation": 545,
+    "age_hours": 552.822,
+    "elapsed_full_hours_since_observation": 552,
     "last_observation_utc": "2026-11-25T13:06:34.915000+00:00",
     "last_recorded_equity_usd_not_current": 150.229213,
     "permanent_risk_lock": false,
