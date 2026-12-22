@@ -1,0 +1,75 @@
+name: Ming CPU comparison (Daytona free credits)
+on:
+  push:
+    branches: [ming-daytona-benchmark-20261222]
+    paths: ['.github/workflows/ming-daytona-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ming-daytona-20261222
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install Daytona SDK
+        run: python -m pip install 'daytona[v0-sdk]>=2,<3'
+      - name: Benchmark same model and sample
+        env:
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+        run: |
+          python - <<'PYCONTROLLER'
+          import os, sys, shlex, time
+          from daytona import Daytona
+          from daytona.v0 import CreateSandboxFromImageParams, Resources
+          assert os.environ.get("DAYTONA_API_KEY"), "The existing repository secret is unavailable"
+          client = Daytona()
+          s = None
+          remote = r'''
+          set -eu
+          printf 'CPU quota: '; cat /sys/fs/cgroup/cpu.max || true
+          printf 'RAM limit: '; cat /sys/fs/cgroup/memory.max || true
+          uname -m
+          mkdir -p /tmp/ming-benchmark
+          cd /tmp/ming-benchmark
+          curl --fail --location --retry 2 --max-time 150 --silent --show-error https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-ubuntu-x64-cpu-portable.tar.gz -o runtime.tgz
+          tar -xzf runtime.tgz
+          curl --fail --location --retry 2 --max-time 240 --silent --show-error https://huggingface.co/audio-cpp/Ming-3.0-TTS-0.5B-GGUF/resolve/main/ming-3.0-tts-0.5b-q8_0.gguf -o ming.gguf
+          test "$(stat -c %s ming.gguf)" = 1742280896
+          python3 - <<'PYBENCH'
+          import os, pathlib, subprocess, concurrent.futures, time, json, wave
+          root=pathlib.Path.cwd()
+          cli=next(root.rglob("audiocpp_cli"))
+          model=root/"ming.gguf"
+          phrase="Okay, look at this position for a second. If you're playing Black, what would you do here? Look at that bishop on A five. That's a rook!"
+          instruct="A natural male chess YouTube commentator. Warm conversational tone, spontaneous phrasing, curious questions and genuine surprise, unhurried but animated delivery."
+          def job(n,i):
+              output=root/f"batch{n}_{i}.wav"
+              args=[str(cli),"--family","ming3_tts","--task","vdes","--backend","cpu","--threads","1","--model",str(model),"--request-option","language=en","--request-option","instruct="+instruct,"--text",phrase,"--out",str(output),"--metrics"]
+              p=subprocess.run(args,cwd=cli.parent,capture_output=True,text=True,timeout=120)
+              if p.returncode: raise RuntimeError(p.stderr[-1200:])
+              with wave.open(str(output),"rb") as f:
+                  frames=f.getnframes(); rate=f.getframerate()
+                  assert frames>0 and len(f.readframes(frames))==frames*f.getnchannels()*f.getsampwidth()
+              return frames/rate
+          for n in [1,2,4]:
+              start=time.monotonic()
+              with concurrent.futures.ThreadPoolExecutor(n) as pool: durations=list(pool.map(lambda i:job(n,i),range(n)))
+              wall=time.monotonic()-start
+              print("BENCHMARK "+json.dumps({"workers":n,"threads_per_worker":1,"elapsed_seconds":round(wall,3),"audio_seconds":durations,"throughput":round(sum(durations)/wall,4)}),flush=True)
+          PYBENCH
+          '''
+          try:
+              s = client.v0.create(CreateSandboxFromImageParams(name="ming-tts-bench-"+os.environ.get("GITHUB_RUN_ID","manual"), image="python:3.12-trixie", resources=Resources(cpu=4,memory=8,disk=10), ephemeral=True, auto_stop_interval=2, auto_delete_interval=0, ttl_minutes=12),timeout=180)
+              print("Benchmark sandbox created", flush=True)
+              r=s.process.exec("bash -lc "+shlex.quote(remote),timeout=540)
+              print(r.result)
+              if r.exit_code: sys.exit(r.exit_code)
+          finally:
+              if s is not None:
+                  client.v0.delete(s)
+                  print("Benchmark sandbox deleted",flush=True)
+          
+          PYCONTROLLER
