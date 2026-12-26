@@ -1,0 +1,54 @@
+name: Sealed bounded SDK task
+on:
+  push:
+    branches:
+      - "sealed-native-20261226-v251"
+    paths:
+      - ".github/workflows/sealed-native.yml"
+      - "sealed_runner.py"
+permissions:
+  contents: read
+jobs:
+  sealed-task:
+    runs-on: ubuntu-latest
+    timeout-minutes: 44
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official SDK and authenticated encryption
+        run: python -m pip install -q "daytona>=2,<3" "cryptography>=45" "requests>=2.32"
+      - name: Create ephemeral public handshake
+        run: python sealed_runner.py bootstrap
+      - name: Publish ephemeral public key only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-public-key
+          path: ${{ runner.temp }}/sealed-session/runner.pub.pem
+          retention-days: 1
+          if-no-files-found: error
+      - name: Read-only SDK and sealed source preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+        run: python sealed_runner.py preflight
+      - name: Publish encrypted preflight outcome
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-preflight
+          path: ${{ runner.temp }}/sealed-session/preflight.enc
+          retention-days: 1
+          if-no-files-found: error
+      - name: Wait for separately signed authorization then run one bounded worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+        run: python sealed_runner.py render
+      - name: Publish encrypted final outcome only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-final
+          path: |
+            ${{ runner.temp }}/sealed-session/status.enc
+            ${{ runner.temp }}/sealed-session/result.enc
+          retention-days: 1
+          if-no-files-found: warn
