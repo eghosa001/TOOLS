@@ -1,168 +1,197 @@
-import base64,hashlib,json,os,pathlib,struct,subprocess,time,secrets,tarfile,zipfile,gzip,shutil,urllib.parse
+import base64, hashlib, json, os, pathlib, secrets, stat, struct, subprocess, sys, time, traceback, urllib.parse
 import requests
 from cryptography.hazmat.primitives.asymmetric import rsa,padding
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from PIL import Image,ImageDraw
-ROOT=pathlib.Path(os.environ['RUNNER_TEMP'])/'sealed-session';ROOT.mkdir(mode=0o700,exist_ok=True)
-SIGN=serialization.load_pem_public_key(base64.b64decode('LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQUh3OWsvclJKWUswUTJOeVZqcyt2Yy9CQlhPUkMvMEtabzBoY3hHVWNpVVE9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo='))
-RECIP=serialization.load_pem_public_key(base64.b64decode('LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF0WHBrcTZHTXk2RWtVUDI4aHJUSQpVdS95OEgrY2d5NEFIWXJveUM1cm5TbmRsU29wOEZIcVpBbzFQc0RMR0k2djJtMTFpN2wwVmFpZ3kyMERZdVk1Cm5tZkJBdXcyRldqVnN5L0s3QzFnZVVOcmx4dGlrbmhUK0EwbGpDQk01RXhlMlFxRC9RS3Fzdys4N0UzbEdGTUIKWHBjRTZpVHdxQ2hxUHpRaXlzdWluTlpqV0cxMXRyM2NqS2FNYnBhbHlyNzNOVXJFQUFNUnFvUG9wcmo2ZjFhKwp1RmQxVGpTR3laVVozQXkvYUpodFZBNmVhcnlWUWxyZzA4VVcwRkdmUUM4NHJsbG82SVNRZ0VJL0I1dTlIWkNUCmlBQmFaQ0YvSGlPK1VGbkN5dFpCWEdLczZ5WjE3eHBDZGJnemcvZTZSNWlzV1I5MkxOM2tKOG00dmQ1N3Bwd3YKdTVnU0lCaG1iZ2Qxdmd0ZXZidXptcm1XaTA2bHNZQlJVQXlRNTNGYlRXSThCK3FvTlhrZ01GYW15ZnVYeSs0ZAozTVRpeGRWRHhTOVp1OFp0WmNsK0VjeEV3KzlaRWw4QmRBbGM2T1A5SzdxWmYvend2YjlQeFZEOTErbHBrKzJhCm8xZm1VWndTQ1J3UmIvc1JiZ2JZMzYzclFVMFk0YU01Zm1XS0k4enhMK2dUQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=='))
-RUN=os.environ['GITHUB_RUN_ID']; REPO=os.environ['GITHUB_REPOSITORY']; REF=os.environ['GITHUB_REF_NAME']
+from daytona import Daytona
+from daytona.v0 import CreateSandboxFromImageParams, Resources
+
+# Generic sealed, one-worker transport. No user inputs are stored in this repository.
+ROOT=pathlib.Path(os.environ["RUNNER_TEMP"])/"sealed-session"
+ROOT.mkdir(mode=0o700,exist_ok=True)
+SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWlNZzZyeU8xUGRlbDR4Tzh4VkQyUlB5N2w3N2ZhL0w5YU53dGxHSjhVTEk9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
+RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFtOWx0Und2K0ZKNUIrUnVQZk0yOQppNUJYWTE5NmpuRnFweVZOWWZndGRZWVBnaWhGOTBtbW9qb2N2OWoyT0lEUkRoVTdaRkxsTXlmaSt3cjVRcEQ2CkY2N3V1b1FJekk0NUpjb1lTZ2xRQkc1aGpob0RYVGN2aUFTK09EcnBhamdYTnNSK25NcUxZRzhoRmJsSUJSVmkKbkJwb09iVnRGWVNCbmVydEd2M3cwc3FFSnJRS0tsTXBBQW9rQkNPdzI5ZTRwL05YeThLUWlzN3BqY3NsNExCOQpzc0tYejZUOTJKS0tMN1k4Zyt4UnArZGdQYWR1eG1pSWp6RlEwdmI5em5Ia1MzaUU3eExENk51OWdYQ3NUY2pLCkw4RHZ2NzBGaVRxVjhobEZNSXJlL25Ba3cwbWxkTC93OU9KUW5Ia2szUm0xUjBKY3BkZjRLaXllR0YyTzc1WEsKSDZVcE5PK2x6MXRNTmZqYXdyNk9jOWQ1a3pCMXBoWUc1RmtlQmpac1VXQVNqRTdKSElocVNUN2hGNk9oMXFQRgpOMzdDUFNDSU00Tk84UklpUkV6SC9TMnZTSnZaNUVVTnVMTDBnSk9YeE5qcmVwZkRocENaTWdYUG16cFZ0L0V2ClBtczZPV1NPTkFCbTEyTE1RUkU0cUwwTEp0VWJZY2FXNUVNZitYajVUMFlmQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
+RUN=os.environ["GITHUB_RUN_ID"]; REPO=os.environ["GITHUB_REPOSITORY"]; REF=os.environ["GITHUB_REF_NAME"]
+B64=lambda x:base64.b64encode(x).decode()
+UN=lambda x:base64.b64decode(x,validate=True)
 OAEP=padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)
-def canon(x):return json.dumps(x,sort_keys=True,separators=(',',':')).encode()
-def sha(p):
+def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":")).encode()
+def sha(path):
  h=hashlib.sha256()
- with open(p,'rb') as f:
-  for b in iter(lambda:f.read(1048576),b''):h.update(b)
+ with open(path,"rb") as f:
+  for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
  return h.hexdigest()
-def seal(data,dest,kind):
- key=secrets.token_bytes(32);nonce=secrets.token_bytes(12);aad=('sealed-output:'+RUN+':'+kind).encode()
- wrapped=RECIP.encrypt(key,OAEP)
- pathlib.Path(dest).write_bytes(b'SLD1'+struct.pack('>H',len(wrapped))+wrapped+nonce+struct.pack('>H',len(aad))+aad+AESGCM(key).encrypt(nonce,data,aad))
-def getgrant():
- url='https://api.github.com/repos/'+REPO+'/contents/sealed_input.json';deadline=time.monotonic()+600
+def sealed_output(data,dest,kind):
+ key=secrets.token_bytes(32);nonce=secrets.token_bytes(12);aad=("sealed-output:"+RUN+":"+kind).encode()
+ wrapped=RECIP.encrypt(key,OAEP);cipher=AESGCM(key).encrypt(nonce,data,aad)
+ # Binary: magic, length of wrapped key, key, nonce, 2-byte AAD length, AAD, ciphertext+tag
+ pathlib.Path(dest).write_bytes(b"SLD1"+struct.pack(">H",len(wrapped))+wrapped+nonce+struct.pack(">H",len(aad))+aad+cipher)
+def encrypted_report(name,obj):
+ sealed_output(canon(obj),ROOT/(name+".enc"),name)
+def decrypt_grant(env,kind):
+ data={k:env[k] for k in ("wrapped","nonce","cipher","aad")}
+ SIGN.verify(UN(env["sig"]),canon(data))
+ aad=data["aad"].encode()
+ assert aad==("sealed-grant:"+RUN+":"+kind).encode()
+ priv=serialization.load_pem_private_key((ROOT/"runner.pem").read_bytes(),password=None)
+ grant=json.loads(AESGCM(priv.decrypt(UN(data["wrapped"]),OAEP)).decrypt(UN(data["nonce"]),UN(data["cipher"]),aad))
+ assert grant["run_id"]==RUN and grant["kind"]==kind and time.time()<grant["expires"]
+ return grant
+def wait_grant(kind,seconds):
+ path="sealed_"+kind+".json"
+ url="https://api.github.com/repos/"+REPO+"/contents/"+path
+ deadline=time.monotonic()+seconds
+ headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","Cache-Control":"no-cache"}
  while time.monotonic()<deadline:
-  r=requests.get(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Cache-Control':'no-cache'},params={'ref':REF},timeout=15)
+  r=requests.get(url,headers=headers,params={"ref":REF},timeout=15)
   if r.status_code==200:
-   env=json.loads(base64.b64decode(r.json()['content']));data={k:env[k] for k in ['wrapped','nonce','cipher','aad']}
-   SIGN.verify(base64.b64decode(env['sig']),canon(data))
-   aad=env['aad'].encode();assert aad==('sealed-grant:'+RUN+':input').encode()
-   priv=serialization.load_pem_private_key((ROOT/'runner.pem').read_bytes(),None)
-   g=json.loads(AESGCM(priv.decrypt(base64.b64decode(env['wrapped']),OAEP)).decrypt(base64.b64decode(env['nonce']),base64.b64decode(env['cipher']),aad))
-   assert g['run_id']==RUN and g['kind']=='input' and time.time()<g['expires']
-   return g
-  if r.status_code!=404:raise RuntimeError('GRANT_FETCH_'+str(r.status_code))
+   env=json.loads(base64.b64decode(r.json()["content"]))
+   return decrypt_grant(env,kind)
+  if r.status_code==403 or r.status_code==429:
+   raise RuntimeError("GITHUB_RATE_OR_ACCESS_LIMIT")
+  if r.status_code!=404:raise RuntimeError("GRANT_FETCH_UNEXPECTED_HTTP")
   time.sleep(6)
- raise TimeoutError('GRANT_WAIT_EXPIRED')
-def streamed(rec):
- name=rec['name'];assert pathlib.Path(name).name==name and urllib.parse.urlsplit(rec['url']).scheme=='https'
- size=int(rec['size']);assert 0<size<160*1024*1024
- p=ROOT/name;h=hashlib.sha256();n=0
- with requests.get(rec['url'],stream=True,timeout=(20,90)) as r:
-  if r.status_code!=200:raise RuntimeError('SOURCE_HTTP_'+str(r.status_code))
-  with p.open('wb') as f:
-   for b in r.iter_content(1048576):
-    if not b:continue
-    n+=len(b);assert n<=size;f.write(b);h.update(b)
- assert n==size and h.hexdigest()==rec['sha256']
-def join(out,names,digest):
- with (ROOT/out).open('wb') as o:
-  for n in names:
-   with (ROOT/n).open('rb') as f:shutil.copyfileobj(f,o)
- assert sha(ROOT/out)==digest
-def boot():
+ raise TimeoutError("GRANT_WAIT_EXPIRED")
+def streamed(url,path,size,digest):
+ assert urllib.parse.urlsplit(url).scheme=="https"
+ size=int(size);assert 0<size<=160*1024*1024
+ h=hashlib.sha256(); n=0
+ with requests.get(url,stream=True,timeout=(20,90)) as r:
+  if r.status_code!=200:raise RuntimeError("SOURCE_HTTP_"+str(r.status_code))
+  with open(path,"wb") as f:
+   for x in r.iter_content(1024*1024):
+    if not x:continue
+    n+=len(x)
+    if n>size:raise RuntimeError("SOURCE_SIZE_EXCEEDED")
+    f.write(x);h.update(x)
+ assert n==size and h.hexdigest()==digest
+def sandbox_list(c):
+ return list(c.list())
+def active(c):
+ rows=sandbox_list(c)
+ return [s for s in rows if not any(k in str(s.state).lower().split(".")[-1] for k in ("destroyed","stopped","archived"))]
+def bootstrap():
  key=rsa.generate_private_key(public_exponent=65537,key_size=3072)
- (ROOT/'runner.pem').write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));(ROOT/'runner.pem').chmod(0o600)
- (ROOT/'runner.pub.pem').write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
-def prepare():
- g=getgrant()
- for rec in g['files']:streamed(rec)
- (ROOT/'manifest.json').write_bytes(canon({'verified_files':len(g['files']),'engine_sha':g['engine_sha'],'engine_pack_sha':g['engine_pack_sha'],'source_pack_sha':g['source_pack_sha'],'baseline_race_sha':g['baseline_race_sha']}))
- join('engine.gz',['engine00','engine01'],g['engine_pack_sha'])
- with gzip.open(ROOT/'engine.gz','rb') as f,(ROOT/'godot').open('wb') as out:shutil.copyfileobj(f,out)
- assert sha(ROOT/'godot')==g['engine_sha'];(ROOT/'godot').chmod(0o700);(ROOT/'empty').mkdir()
-def draw(kind):
- t=time.monotonic();out=ROOT/(kind+'_rasters');out.mkdir()
- receipt={'worker_created':False,'kind':kind,'complete':False}
- log=ROOT/(kind+'_native.log')
- env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',LP_NUM_THREADS='4')
- prefix=['xvfb-run','-a','-s','-screen 0 1280x720x24',str(ROOT/'godot'),'--rendering-method','gl_compatibility','--resolution','1280x720','--audio-driver','Dummy','--disable-vsync']
+ (ROOT/"runner.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
+ (ROOT/"runner.pem").chmod(0o600)
+ (ROOT/"runner.pub.pem").write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+ print("Handshake ready",flush=True)
+def preflight():
+ stage="grant"
  try:
-  if kind=='chroma':
-   with zipfile.ZipFile(ROOT/'chroma_qa.zip') as z:
-    files=[n for n in z.namelist() if n.startswith('actual_states_8/') and n.endswith('.json')]
-    assert len(files)==8
-    for n in files:z.extract(n,ROOT)
-   expect=['overview','launch','twin','curve','waves','bank','sprint','catch']
-   cmd=prefix+['--path',str(ROOT/'empty'),'--main-pack',str(ROOT/'chroma.pck'),'--fixed-fps','30','--','replay','8',str(ROOT/'actual_states_8'),str(out)]
-  else:
-   stats=json.loads((ROOT/'physics_receipt.json').read_bytes())
-   if not stats.get('selected_seed'):raise RuntimeError('NO_COMPLETE_ACTUAL_POSES')
-   proj=ROOT/'gravity-racing';poses=ROOT/'matrix'/('seed'+str(stats['selected_seed']))/'poses'
-   expect=['overview','launch','merge','hairpin_one','hairpin_two','settled']
-   cmd=prefix+['--path',str(proj),'--','--tabletop-v38','--tabletop-v39','--tabletop-art-v392','--tabletop-hard-wheel-v392','--gravity','--seed='+str(stats['selected_seed']),'--camera=side','--no-intro','--pine-stills='+str(out),'--pine-replay-dir='+str(poses)]
-  with log.open('wb') as f:p=subprocess.run(cmd,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=150 if kind=='cedar' else 65)
-  frames={}
-  for x in sorted(out.glob('*.png')):
-   with Image.open(x) as im:assert im.size==(1280,720);im.verify()
-   frames[x.name]={'sha256':sha(x),'bytes':x.stat().st_size}
-  receipt.update(exit=p.returncode,frames=frames,complete=set(frames)=={n+'.png' for n in expect},elapsed_s=time.monotonic()-t)
-  names=expect if kind=='cedar' else ['overview','launch','curve','waves','bank','catch']
-  if all((out/(n+'.png')).exists() for n in names):
-   sheet=Image.new('RGB',(1280,1140),'#22282d');d=ImageDraw.Draw(sheet)
-   for i,n in enumerate(names):
-    x=i%2*640;y=i//2*380;sheet.paste(Image.open(out/(n+'.png')).resize((640,360)),(x,y+20));d.text((x+8,y+3),n,fill='white')
-   sheet.save(ROOT/(kind+'_contact_sheet.jpg'),quality=94)
- except Exception as ex:receipt.update(error=type(ex).__name__,detail=str(ex)[:300])
- (ROOT/(kind+'_receipt.json')).write_bytes(canon(receipt))
- arc=ROOT/(kind+'_proof.tgz')
- with tarfile.open(arc,'w:gz') as z:
-  for n in [kind+'_rasters',kind+'_native.log',kind+'_contact_sheet.jpg',kind+'_receipt.json']+(['import.log'] if kind=='cedar' else []):
-   if (ROOT/n).exists():z.add(ROOT/n,arcname=n)
- seal(arc.read_bytes(),ROOT/(kind+'.enc'),kind)
- print('Encrypted '+kind+' native proof ready.',flush=True)
-def physics():
- from concurrent.futures import ThreadPoolExecutor
- import re
- receipt={'worker_created':False,'complete':False,'selected_seed':None};p=ROOT/'gravity-racing';matrix=ROOT/'matrix';matrix.mkdir()
- evidence=ROOT/'source_delta';evidence.mkdir()
+  g=wait_grant("input",600)
+  stage="source-download"
+  names=set()
+  for i,rec in enumerate(g["files"]):
+   name=rec["name"]
+   assert name==pathlib.Path(name).name and name not in names
+   names.add(name)
+   streamed(rec["url"],ROOT/name,rec["size"],rec["sha256"])
+  stage="source-prepare"
+  assert {"engine00","engine01","chroma.pck","qa.zip","capture.sh"} == names
+  files=[{"name":r["name"],"size":r["size"],"sha256":r["sha256"]} for r in g["files"]]
+  (ROOT/"files.json").write_bytes(canon(files))
+  source_digest=sha(ROOT/"files.json")
+  engine_h=hashlib.sha256()
+  for name in ("engine00","engine01"):
+   with open(ROOT/name,"rb") as f:
+    for block in iter(lambda:f.read(1024*1024),b""):engine_h.update(block)
+  assert engine_h.hexdigest()=="de5d01dc14d9216267d02ec20cd881b7f6b5f71104ad68595a54507b8f610913"
+  assert sha(ROOT/"chroma.pck")=="81e8f0f3ff71995c84b6152989d0594afa9f5eaee9b9189a5e1a81acc3bca9af"
+  assert sha(ROOT/"qa.zip")=="becdabf5cff010ea7a6785affe507d00c3ead5e1213ee5b5ad81cb9b491f3028"
+  stage="SDK-signature"
+  import inspect
+  from daytona.v0._sync.filesystem import FileSystem
+  inspect.signature(FileSystem.download_file).bind(None,"/tmp/probe","local-copy",30)
+  inspect.signature(FileSystem.upload_file).bind(None,"local-copy","/tmp/probe",30)
+  stage="SDK-list"
+  c=Daytona().v0; a=active(c)
+  assert len(a)==0
+  report={"status":"READY_NO_WORKER_CREATED","run_id":RUN,"inputs_verified":len(files),"package_sha256":source_digest,"package_bytes":sum(r["size"] for r in files),"engine_sha256":engine_h.hexdigest(),"active_workers":len(a)}
+  encrypted_report("preflight",report)
+  (ROOT/"ready.json").write_bytes(canon({"package_sha256":report["package_sha256"],"engine_sha256":report["engine_sha256"]}))
+  print("Preflight passed; zero worker created",flush=True)
+ except Exception as e:
+  encrypted_report("preflight",{"status":"PREFLIGHT_BLOCKED","stage":stage,"error_class":type(e).__name__,"run_id":RUN,"detail":str(e)[:500] if stage!="source-download" else "Source transfer/checksum failed; no plaintext URL returned."})
+  print("Preflight blocked; zero worker created",flush=True)
+def execute(s,cmd,timeout=30):
+ r=s.process.exec(cmd,timeout=timeout)
+ if r.exit_code!=0:raise RuntimeError("REMOTE_COMMAND_FAILED")
+ return r.result
+def render():
+ report={"run_id":RUN,"status":"NOT_STARTED","worker_created":False,"cleanup_verified":False}; stage="gate"; s=None; c=None; name="sealed-render-"+RUN; created_at=None
+ if not (ROOT/"ready.json").is_file():
+  encrypted_report("status",report);return
  try:
-  m=json.loads((ROOT/'manifest.json').read_bytes())
-  join('source.tgz',['src00','src01','src02','src03','src04'],m['source_pack_sha'])
-  with tarfile.open(ROOT/'source.tgz') as z:z.extractall(ROOT,members=(x for x in z.getmembers() if x.name.startswith('gravity-racing/')),filter='data')
-  assert sha(p/'race.gd')==m['baseline_race_sha']
-  control=ROOT/'control';control.mkdir()
-  for name in ['v383.tgz','v384.tgz','v391.tgz']:
-   with tarfile.open(ROOT/name) as z:
-    for x in z.getmembers():
-     if x.isfile() and pathlib.Path(x.name).name in ('race.gd','tabletop_plastic.gdshader','tabletop_plastic_v384.gdshader','tabletop_hill_v39.gdshader'):(p/pathlib.Path(x.name).name).write_bytes(z.extractfile(x).read())
-     if name=='v391.tgz' and x.isfile() and ('/capture/state.json' in x.name or '/capture/runout.json' in x.name or x.name.endswith('/log')):
-      match=re.search(r'/seed(4[5-8])/',x.name)
-      if match:
-       dst=control/match.group(1);dst.mkdir(exist_ok=True);(dst/pathlib.Path(x.name).name).write_bytes(z.extractfile(x).read())
-  assert sha(p/'race.gd')=='e8adff85dcb20cf14be3b78a005794240ecd715cb3d1f63bc9001e99de24bf29'
-  assert sha(p/'tabletop_hill_v39.gdshader')=='b6d880f24972166b2e56dd30ebe8a1919ffe13b11009ee0de47bd0858771795e'
-  wheel=p/'addons/gevp/scripts/wheel.gd';shutil.copy2(wheel,evidence/'wheel_control.gd');shutil.copy2(p/'race.gd',evidence/'race_control.gd')
-  patch=ROOT/'patch';patch.mkdir()
-  with tarfile.open(ROOT/'patch.tgz') as z:z.extractall(patch,filter='data')
-  with (ROOT/'patch.log').open('wb') as f:proc=subprocess.run(['python',str(patch/'patch.py'),str(p)],stdout=f,stderr=subprocess.STDOUT,timeout=15)
-  assert proc.returncode==0,'Conditional exact archived wheel check did not pass'
-  for path in [wheel,p/'race.gd',p/'tabletop_hill_v39.gdshader',p/'tabletop_plastic.gdshader',p/'tabletop_plastic_v384.gdshader']:shutil.copy2(path,evidence/path.name)
-  with (ROOT/'import.log').open('wb') as f:proc=subprocess.run([str(ROOT/'godot'),'--headless','--path',str(p),'--editor','--import','--quit'],stdout=f,stderr=subprocess.STDOUT,timeout=210)
-  assert proc.returncode==0
-  logs=(ROOT/'import.log').read_text(errors='replace')
-  if 'Parse Error:' in logs or 'Failed to load script' in logs:raise RuntimeError('IMPORT_SCRIPT_PARSE_FAILED')
-  def motion(seed):
-   dst=matrix/('seed'+str(seed));dst.mkdir();(dst/'frames').mkdir();(dst/'poses').mkdir()
-   env=dict(os.environ,XDG_DATA_HOME=str(dst/'data'),XDG_CONFIG_HOME=str(dst/'config'),XDG_CACHE_HOME=str(dst/'cache'))
-   cmd=[str(ROOT/'godot'),'--headless','--path',str(p),'--fixed-fps','24','--','--tabletop-v38','--tabletop-v39','--tabletop-hard-wheel-v392','--gravity','--seed='+str(seed),'--camera=side','--no-intro','--capture-frames','--frame-dir='+str(dst/'frames'),'--pine-visual-qa','--pine-snapshot-dir='+str(dst/'poses')]
-   start=time.monotonic()
-   with (dst/'log').open('wb') as f:proc=subprocess.run(cmd,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=135)
-   files=list((dst/'data').rglob('state.json'));assert len(files)==1
-   for n in ['state.json','runout.json']:shutil.copy2(files[0].parent/n,dst/n)
-   data=json.loads((dst/'state.json').read_bytes());base=json.loads((control/str(seed)/'state.json').read_bytes())
-   def summarize(s):
-    result=s['result'];frames=s['frames'];early=[e for e in s['events'] if e.get('kind')=='impact' and e.get('other','').startswith('OuterGuard') and e.get('progress',999)<92]
-    return {'result':result,'finish_n':sum(t>=0 for t in result.values()),'finish_speeds':s['finish_speeds'],'early_outer_guard':len(early),'contact_events':sum(e['kind']=='impact' for e in s['events']),'frames':len(frames),'max_speed':max(x[7] for f in frames for x in f['cars'])}
-   log=(dst/'log').read_text(errors='replace')
-   return seed,{'exit':proc.returncode,'elapsed_s':time.monotonic()-start,'control':summarize(base),'candidate':summarize(data),'dnfs':[line for line in log.splitlines() if line.startswith('DNF ')],'runout':json.loads((dst/'runout.json').read_bytes()).get('all_contained'),'diagnostics':sum('wheel_diag' in f for f in data['frames']),'poses':len(list((dst/'poses').glob('*.json'))),'state_sha':sha(dst/'state.json')}
-  with ThreadPoolExecutor(max_workers=2) as pool:results=dict(pool.map(motion,[45,46,47,48]))
-  receipt['matrix']=results
-  total=sum(v['candidate']['finish_n'] for v in results.values());early=sum(v['candidate']['early_outer_guard'] for v in results.values())
-  selectable=[k for k,v in results.items() if v['poses']==8 and v['candidate']['finish_n']==4]
-  if not selectable:selectable=[k for k,v in results.items() if v['poses']==8]
-  receipt.update(complete=True,finish_count=total,early_outer_guard=early,selected_seed=selectable[0] if selectable else None,pass_gate=total>=15 and early==0 and all(v['runout'] for v in results.values()))
- except Exception as ex:receipt.update(error=type(ex).__name__,detail=str(ex)[:450])
- (ROOT/'physics_receipt.json').write_bytes(canon(receipt))
- arc=ROOT/'physics-proof.tgz'
- with tarfile.open(arc,'w:gz') as z:
-  for n in ['physics_receipt.json','patch.log','import.log','source_delta']:
-   if (ROOT/n).exists():z.add(ROOT/n,arcname=n)
-  for d in sorted(matrix.glob('seed*')):
-   for n in ['state.json','runout.json','log','poses']:
-    if (d/n).exists():z.add(d/n,arcname=str(d.relative_to(ROOT)/n))
- seal(arc.read_bytes(),ROOT/'physics.enc','physics')
- print('Encrypted exact native physics diagnosis ready.',flush=True)
-if __name__=='__main__':
- import sys
- {'boot':boot,'prepare':prepare,'physics':physics,'chroma':lambda:draw('chroma'),'cedar':lambda:draw('cedar')}[sys.argv[1]]()
+  stage="authorization"
+  g=wait_grant("start",600)
+  ready=json.loads((ROOT/"ready.json").read_text())
+  assert g["approved"] is True and g["wallet_free_confirmed"] is True and float(g["wallet_balance"])>65 and g["allow_one_worker"] is True
+  assert g["package_sha256"]==ready["package_sha256"]==sha(ROOT/"files.json")
+  assert g["engine_sha256"]==ready["engine_sha256"]
+  c=Daytona().v0
+  assert not active(c)
+  stage="create-one";created_at=time.monotonic()
+  s=c.create(CreateSandboxFromImageParams(name=name,image="python:3.12-trixie",resources=Resources(cpu=4,memory=8,disk=10),public=False,ephemeral=True,auto_stop_interval=5,auto_delete_interval=0,ttl_minutes=15),timeout=100)
+  report["worker_created"]=True;report["worker_id"]=s.id
+  print("One private worker started",flush=True)
+  stage="direct-SDK-roundtrip"
+  execute(s,"umask 077; mkdir -p /tmp/daytona-task; printf 'native-recording-marker' >/tmp/daytona-task/probe",20)
+  s.fs.upload_file(str(ROOT/"capture.sh"),"/tmp/daytona-task/test-upload",30)
+  s.fs.download_file("/tmp/daytona-task/test-upload",str(ROOT/"test-upload"),30)
+  assert (ROOT/"test-upload").read_bytes()==(ROOT/"capture.sh").read_bytes()
+  s.fs.download_file("/tmp/daytona-task/probe",str(ROOT/"probe"),30)
+  assert (ROOT/"probe").read_bytes()==b"native-recording-marker"
+  print("Tiny SDK roundtrip verified",flush=True)
+  stage="direct-SDK-upload"
+  # Only preflight-verified files. Upload bounded chunks separately.
+  for f in json.loads((ROOT/"files.json").read_text()):
+   n=f["name"]; assert sha(ROOT/n)==f["sha256"]
+   s.fs.upload_file(str(ROOT/n),"/tmp/daytona-task/"+n,100)
+   assert execute(s,"sha256sum /tmp/daytona-task/"+n,30).split()[0]==f["sha256"]
+  print("All private inputs uploaded and verified",flush=True)
+  stage="native-task"
+  remaining=int(11.5*60-(time.monotonic()-created_at));assert remaining>240
+  try:
+   report["capture_resolution"]="1280x720"
+   execute(s,"timeout "+str(remaining)+" bash /tmp/daytona-task/capture.sh",remaining+10)
+   report["native_success"]=True
+  except Exception:
+   report["native_success"]=False
+  print("Native task finished; securing exact result",flush=True)
+  stage="direct-SDK-download"
+  # Return only actual capture and small evidence, never raw frames.
+  execute(s,"cd /tmp/daytona-task/results && tar -czf /tmp/daytona-task/result.tar.gz --ignore-failed-read --exclude=foley.wav --exclude=race_silent.mp4 . && split -b 8M /tmp/daytona-task/result.tar.gz /tmp/daytona-task/outpart-",60)
+  remote_result=execute(s,"sha256sum /tmp/daytona-task/result.tar.gz",30).split()[0]
+  parts=execute(s,"ls -1 /tmp/daytona-task/outpart-*",30).split()
+  with open(ROOT/"result.tar.gz","wb") as f:
+   for name in parts:
+    assert name.startswith("/tmp/daytona-task/outpart-")
+    dest=ROOT/pathlib.Path(name).name
+    s.fs.download_file(name,str(dest),45)
+    f.write(dest.read_bytes())
+  assert sha(ROOT/"result.tar.gz")==remote_result
+  report["result_sha256"]=remote_result
+  report["result_bytes"]=(ROOT/"result.tar.gz").stat().st_size
+  sealed_output((ROOT/"result.tar.gz").read_bytes(),ROOT/"result.enc","result")
+  report["status"]="RESULT_CAPTURED" if report["native_success"] else "FAILED_NATIVE_QA_ARCHIVED"
+ except Exception as e:
+  report.update(status="BLOCKED",stage=stage,error_class=type(e).__name__,detail=str(e)[:800] if stage not in ("direct-SDK-upload","direct-SDK-download") else "SDK transfer failed.")
+ finally:
+  if c is not None and created_at is not None:
+   try:
+    # Get exact unique worker by name even if create timed out; never touch another worker.
+    exact=s if s is not None else next((x for x in sandbox_list(c) if x.name==name),None)
+    if exact is not None:c.delete(exact,timeout=75,wait=True)
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+     if not any(x.name==name for x in sandbox_list(c)):break
+     time.sleep(5)
+    report["cleanup_verified"]=not any(x.name==name for x in sandbox_list(c))
+    report["remaining_active_workers"]=len(active(c))
+   except Exception as e:report["cleanup_error_class"]=type(e).__name__
+  encrypted_report("status",report)
+  print("Bounded worker ended; cleanup "+("verified" if report["cleanup_verified"] else "pending/none"),flush=True)
+if __name__=="__main__":
+ {"bootstrap":bootstrap,"preflight":preflight,"render":render}[sys.argv[1]]()
+
