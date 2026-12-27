@@ -1,8 +1,8 @@
-name: Sealed native V37 and Cascade final capture
+name: Sealed native Cedar and Chroma internal diagnostic
 on:
   push:
     branches:
-      - "sealed-v37-cascade-capture-20261227"
+      - "sealed-v383-chroma-diag-20261227"
     paths:
       - ".github/workflows/sealed-native.yml"
       - "sealed_runner.py"

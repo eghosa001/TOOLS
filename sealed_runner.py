@@ -9,8 +9,8 @@ from daytona.v0 import CreateSandboxFromImageParams, Resources
 # Generic sealed, one-worker transport. No user inputs are stored in this repository.
 ROOT=pathlib.Path(os.environ["RUNNER_TEMP"])/"sealed-session"
 ROOT.mkdir(mode=0o700,exist_ok=True)
-SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWIzNkpiQXdkS25Cb1lsK0szTVlGeGJOay9ucGZYQkF4M1BSdm15dUg5YmM9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
-RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFzWlBwb2Y1ZDFCeG83ckxSRVpGVwpPdjZKTU5OTld0TFFCL2pmeDk3ajd3UDdjRDJUeVJEOXJ6YXYxR3ZiMUxwMU4remZJd0lmN1I0WGlmT2E5UHRvClk4WU1lam90cjAvYS9kTkNIcHN4YzNpUXJYdGJiZFg4ajlWUmlrNnB6MVpOZFVYbzVBenFUQTVUY3RTdndFUWwKb0h0bzkrUk1KOVZnYVJ2SE9XWmxFUTVrVHpkU2E0MXFOSFQ5UzdraTF3Y0hndUFJcy9ZaXl1Ym5OUmNncUZtVwp3ZnBjT2ZMQkRjdkZpbmZvZGhRNnowWUk3WkFYYXJwUG1CRjRrR293QlBqRXc4M0s4M2o5SnMyOHlhcnIweWVhCnErNmREUnNQYXZYWG01R0JIbXliUVpjTlZmbG5jYy8vaUh0Wk1ncWxlSWJ2VVhzUXVQVFJLVzhyNUNSWjYwMWYKTzVEcHZROUxDWkNybjFQTDl6azVNTzkxaXlmWTZUemgrbUdkNmdYNGdwU1VIbVJSS2Y5VnEwbW5BYUp0N2dvQQpQaCs2MFBVckJlL3Bja1VvTlE4cHVpbitnQkk1YWxRT2tiZ0hzdC9JYTV4b3I1K3ZDZ0pFL05WQTBMeTlsK2owClpJZEt3R3IxVXYxWUtxMFFCSGxGVFk5N0k5WTVUck1mVTdqbTVHenJocWtOQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
+SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTlIbkNxV2tJWmtrZFZRdmRabHpwQ3EwQVpFMnp0R2dtQkJrZTJiMUkvVHM9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
+RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUE3b1gxbXRyakJ2bHQ3aVE4ZGh3bAp0UDBSTFA5Sk5NcytWRVM0ZTM3K1BzUkc5RXc1aWdsblVRUWdjMXpES0dVLzRZMVZsSFBwYTRtU0dvczlqZkpqCkp0TTluV0I5anFGOUtPVWhLRjM2ZDhBZUxEOXRYWEFtaDQvZCs3RG1qMlVVakVBL3BIY09SSzhpQjE2MktoMkgKT3JqVGhVb2NQVnlPRTdFaVhURm5GcWl3eXl1WEhZbmdVdTJXVVJTNEk2ai9seUthTEhuYTFCQm1IQWF2Zkh3SApRaVBkSmJnR3lnT3NUNll2cWlCcVZqWlNHUVZyVnpxdEdLOG9aQlB0Y0V0ZjYvK085M09YRUFmYTNObGtRd1NwCkVPcFoyUC9pR2pZUm85bWdjUHJ0bER5M1JiMzF4S3diRUwxK0FtRVdIMjRMUUNNQzNya1FrYUkreXprZVJIbHIKbm1HYmk2NjlZditJbEpkbkhQdnZVWThEWmZIREdyUXZuZXpsUU1WMSt3YjRVZ0Z1djVvWXBSRXBkc2dzWEtDdwpqaWgwZSsrVkwrd3RqMFduYmhPWEdmMzZaL0NLQVR5WGxLNUdDdzVub3ZRd2Y4by9vQjFldHlpRlR3YVFEM240Cis0NVRIUnJ1TVlQRGNXL0Z6by9PL2loZGhFZmo5U3kyNkliWjYrUDRTOE9WQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
 RUN=os.environ["GITHUB_RUN_ID"]; REPO=os.environ["GITHUB_REPOSITORY"]; REF=os.environ["GITHUB_REF_NAME"]
 B64=lambda x:base64.b64encode(x).decode()
 UN=lambda x:base64.b64decode(x,validate=True)
@@ -88,7 +88,7 @@ def preflight():
    names.add(name)
    streamed(rec["url"],ROOT/name,rec["size"],rec["sha256"])
   stage="source-prepare"
-  assert {"capture_final_tools.tgz","cc0_foley.zip","game_v37.pck.part00","game_v37.pck.part01","game_v37.pck.part02","godot_4.8.gz.part00","godot_4.8.gz.part01","cascade_v21.pck"} == names
+  assert {"capture_tools.tgz","game_v383.pck.part00","game_v383.pck.part01","game_v383.pck.part02","godot_4.8.gz.part00","godot_4.8.gz.part01","chroma.pck"} == names
   files=[{"name":r["name"],"size":r["size"],"sha256":r["sha256"]} for r in g["files"]]
   (ROOT/"files.json").write_bytes(canon(files))
   (ROOT/"SHA256SUMS").write_text("".join(r["sha256"]+"  "+r["name"]+"\n" for r in files))
@@ -99,11 +99,11 @@ def preflight():
     for block in iter(lambda:f.read(1024*1024),b""):engine_h.update(block)
   assert engine_h.hexdigest()=="de5d01dc14d9216267d02ec20cd881b7f6b5f71104ad68595a54507b8f610913"
   pack_h=hashlib.sha256()
-  for name in ("game_v37.pck.part00","game_v37.pck.part01","game_v37.pck.part02"):
+  for name in ("game_v383.pck.part00","game_v383.pck.part01","game_v383.pck.part02"):
    with open(ROOT/name,"rb") as f:
     for block in iter(lambda:f.read(1024*1024),b""):pack_h.update(block)
-  assert pack_h.hexdigest()=="4e3a436f7a9d43e6dac6961aa24729c606e8d93e780c3481628dd8339f262d61"
-  assert sha(ROOT/"cascade_v21.pck")=="a0749e5c9dbf6539021afbb8010395e38268a8ad076f6d17929926ac84c78c9d"
+  assert pack_h.hexdigest()=="0dcf38a46940e0cf4aade3d0430a991abbc423b59d8fa8aa44e45e7211315529"
+  assert sha(ROOT/"chroma.pck")=="26ea154f1dd455c1b36e4c84feabc6f9a1d1b47a22209d5541d1a6893724dab7"
   stage="SDK-signature"
   import inspect
   from daytona.v0._sync.filesystem import FileSystem
@@ -160,7 +160,7 @@ def render():
   remaining=int(17.8*60-(time.monotonic()-created_at));assert remaining>300
   report["capture_resolution"]="1280x720"
   try:
-   execute(s,"cd /tmp/daytona-task && tar xzf capture_final_tools.tgz && timeout "+str(remaining)+" bash capture_native_final.sh "+str(remaining),remaining+10)
+   execute(s,"cd /tmp/daytona-task && tar xzf capture_tools.tgz && timeout "+str(remaining)+" bash native_diagnostic.sh "+str(remaining),remaining+10)
    report["native_success"]=True
   except Exception:
    report["native_success"]=False
@@ -169,7 +169,7 @@ def render():
   print("Native task finished; securing exact result",flush=True)
   stage="direct-SDK-download"
   # Return only actual capture and small evidence, never raw frames.
-  execute(s,"cd /tmp/daytona-task/results && tar -czf /tmp/daytona-task/result.tar.gz --ignore-failed-read --exclude='*.wav' --exclude='*.avi' --exclude=race_silent.mp4 . && split -b 8M /tmp/daytona-task/result.tar.gz /tmp/daytona-task/outpart-",60)
+  execute(s,"cd /tmp/daytona-task/results && tar -czf /tmp/daytona-task/result.tar.gz --ignore-failed-read --exclude='*.wav' --exclude='*.avi' --exclude=sheet_frames . && split -b 8M /tmp/daytona-task/result.tar.gz /tmp/daytona-task/outpart-",60)
   remote_result=execute(s,"sha256sum /tmp/daytona-task/result.tar.gz",30).split()[0]
   parts=execute(s,"ls -1 /tmp/daytona-task/outpart-*",30).split()
   with open(ROOT/"result.tar.gz","wb") as f:
@@ -182,7 +182,7 @@ def render():
   report["result_sha256"]=remote_result
   report["result_bytes"]=(ROOT/"result.tar.gz").stat().st_size
   sealed_output((ROOT/"result.tar.gz").read_bytes(),ROOT/"result.enc","result")
-  report["status"]="RESULT_CAPTURED" if report["car_complete"] and report["marble_complete"] else "PARTIAL_NATIVE_QA_ARCHIVED"
+  report["status"]="INTERNAL_DIAGNOSTIC_CAPTURED" if report["car_complete"] and report["marble_complete"] else "PARTIAL_NATIVE_QA_ARCHIVED"
  except Exception as e:
   report.update(status="BLOCKED",stage=stage,error_class=type(e).__name__,detail=str(e)[:800] if stage not in ("direct-SDK-upload","direct-SDK-download") else "SDK transfer failed.")
  finally:
