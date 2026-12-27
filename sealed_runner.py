@@ -3,14 +3,12 @@ import requests
 from cryptography.hazmat.primitives.asymmetric import rsa,padding
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from daytona import Daytona
-from daytona.v0 import CreateSandboxFromImageParams, Resources
 
-# Generic sealed, one-worker transport. No user inputs are stored in this repository.
+# Generic sealed visual proof only. No worker capability. No user inputs are stored in this repository.
 ROOT=pathlib.Path(os.environ["RUNNER_TEMP"])/"sealed-session"
 ROOT.mkdir(mode=0o700,exist_ok=True)
-SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQTlIbkNxV2tJWmtrZFZRdmRabHpwQ3EwQVpFMnp0R2dtQkJrZTJiMUkvVHM9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
-RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUE3b1gxbXRyakJ2bHQ3aVE4ZGh3bAp0UDBSTFA5Sk5NcytWRVM0ZTM3K1BzUkc5RXc1aWdsblVRUWdjMXpES0dVLzRZMVZsSFBwYTRtU0dvczlqZkpqCkp0TTluV0I5anFGOUtPVWhLRjM2ZDhBZUxEOXRYWEFtaDQvZCs3RG1qMlVVakVBL3BIY09SSzhpQjE2MktoMkgKT3JqVGhVb2NQVnlPRTdFaVhURm5GcWl3eXl1WEhZbmdVdTJXVVJTNEk2ai9seUthTEhuYTFCQm1IQWF2Zkh3SApRaVBkSmJnR3lnT3NUNll2cWlCcVZqWlNHUVZyVnpxdEdLOG9aQlB0Y0V0ZjYvK085M09YRUFmYTNObGtRd1NwCkVPcFoyUC9pR2pZUm85bWdjUHJ0bER5M1JiMzF4S3diRUwxK0FtRVdIMjRMUUNNQzNya1FrYUkreXprZVJIbHIKbm1HYmk2NjlZditJbEpkbkhQdnZVWThEWmZIREdyUXZuZXpsUU1WMSt3YjRVZ0Z1djVvWXBSRXBkc2dzWEtDdwpqaWgwZSsrVkwrd3RqMFduYmhPWEdmMzZaL0NLQVR5WGxLNUdDdzVub3ZRd2Y4by9vQjFldHlpRlR3YVFEM240Cis0NVRIUnJ1TVlQRGNXL0Z6by9PL2loZGhFZmo5U3kyNkliWjYrUDRTOE9WQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
+SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQVJGRkhPWm8zelk1YWI0SHc2TDQ0My9aQnUvM0xqcjVpc2pLa2h3VFpoNEU9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
+RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFydDluRGJ4bTN2WFdsb1pGSWdTTAp2ZFJlQm9vUW1aVzRGRUUyREJBbXZtQ2xnN3ZpZ1hqYjZjQTRZaHV5WFM1M0s1eVlXc3JUOUs2UU8vdmV3WkJ1Ck01dFVRakt0QWxVSFdHcmowVzBJSGpKbDN4MW5nY21Vd2JTbjFYdjErQzVPUGVQT29DbE13Ym9USGhDbjM3L3UKaVlvZElGdFlCN1IvMWRia1FlNXUyQW9iK1VLWE1TQVhJcTErM2RienV2SUVSRFg4QWNiVTBPMElJMzk1WXZaOApmbEJIVGZoam5jT1N2OUxBb1ZreUFFWDJRUkt0NmtpcFBPYnk0Zm4waUlXaU5rRGJSaHpRRmFYc09Tb0FlL1djCjJqT0Y2SkI3UnNmT2RCdnBBaUh3ZG5uYTd3WDZxeTdoTVp3VUxONC9ZUTgwY204R0dRd1FzaGV5dGdzWDhFbWcKZGg4ay9Cb0xZZlRSdUUvemtDc3lqb2dsM2pMOGZHZGFCcWtMbk0yUWRTZmNMZzNEOTNlVU5LMDRhM3IrUHpZOAp1U1NNSG5HWXFIUWNncTJuZTRBaFFHY1pha0VwZUtwY3VxTnZjbTdFUXF5M3ZHMzIwbUpITlhqaVQ1a0JFUjNWClpmOWVGVU40YTdvU0l3YURuV3kxcVhuZjdTb2UxRzdrb3dobVBIdFBybWlIQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
 RUN=os.environ["GITHUB_RUN_ID"]; REPO=os.environ["GITHUB_REPOSITORY"]; REF=os.environ["GITHUB_REF_NAME"]
 B64=lambda x:base64.b64encode(x).decode()
 UN=lambda x:base64.b64decode(x,validate=True)
@@ -65,11 +63,7 @@ def streamed(url,path,size,digest):
     if n>size:raise RuntimeError("SOURCE_SIZE_EXCEEDED")
     f.write(x);h.update(x)
  assert n==size and h.hexdigest()==digest
-def sandbox_list(c):
- return list(c.list())
-def active(c):
- rows=sandbox_list(c)
- return [s for s in rows if not any(k in str(s.state).lower().split(".")[-1] for k in ("destroyed","stopped","archived"))]
+
 def bootstrap():
  key=rsa.generate_private_key(public_exponent=65537,key_size=3072)
  (ROOT/"runner.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
@@ -77,129 +71,74 @@ def bootstrap():
  (ROOT/"runner.pub.pem").write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
  print("Handshake ready",flush=True)
 def preflight():
+ import gzip,shutil,tarfile,zipfile
  stage="grant"
  try:
   g=wait_grant("input",600)
   stage="source-download"
   names=set()
-  for i,rec in enumerate(g["files"]):
+  for rec in g["files"]:
    name=rec["name"]
    assert name==pathlib.Path(name).name and name not in names
    names.add(name)
    streamed(rec["url"],ROOT/name,rec["size"],rec["sha256"])
-  stage="source-prepare"
-  assert {"capture_tools.tgz","game_v383.pck.part00","game_v383.pck.part01","game_v383.pck.part02","godot_4.8.gz.part00","godot_4.8.gz.part01","chroma.pck"} == names
-  files=[{"name":r["name"],"size":r["size"],"sha256":r["sha256"]} for r in g["files"]]
-  (ROOT/"files.json").write_bytes(canon(files))
-  (ROOT/"SHA256SUMS").write_text("".join(r["sha256"]+"  "+r["name"]+"\n" for r in files))
-  source_digest=sha(ROOT/"files.json")
-  engine_h=hashlib.sha256()
-  for name in ("godot_4.8.gz.part00","godot_4.8.gz.part01"):
-   with open(ROOT/name,"rb") as f:
-    for block in iter(lambda:f.read(1024*1024),b""):engine_h.update(block)
-  assert engine_h.hexdigest()=="de5d01dc14d9216267d02ec20cd881b7f6b5f71104ad68595a54507b8f610913"
-  pack_h=hashlib.sha256()
-  for name in ("game_v383.pck.part00","game_v383.pck.part01","game_v383.pck.part02"):
-   with open(ROOT/name,"rb") as f:
-    for block in iter(lambda:f.read(1024*1024),b""):pack_h.update(block)
-  assert pack_h.hexdigest()=="0dcf38a46940e0cf4aade3d0430a991abbc423b59d8fa8aa44e45e7211315529"
-  assert sha(ROOT/"chroma.pck")=="26ea154f1dd455c1b36e4c84feabc6f9a1d1b47a22209d5541d1a6893724dab7"
-  stage="SDK-signature"
-  import inspect
-  from daytona.v0._sync.filesystem import FileSystem
-  inspect.signature(FileSystem.download_file).bind(None,"/tmp/probe","local-copy",30)
-  inspect.signature(FileSystem.upload_file).bind(None,"local-copy","/tmp/probe",30)
-  stage="SDK-list"
-  c=Daytona().v0; a=active(c)
-  assert len(a)==0
-  report={"status":"READY_NO_WORKER_CREATED","run_id":RUN,"inputs_verified":len(files),"package_sha256":source_digest,"package_bytes":sum(r["size"] for r in files),"engine_sha256":engine_h.hexdigest(),"active_workers":len(a)}
-  encrypted_report("preflight",report)
-  (ROOT/"ready.json").write_bytes(canon({"package_sha256":report["package_sha256"],"engine_sha256":report["engine_sha256"]}))
-  print("Preflight passed; zero worker created",flush=True)
- except Exception as e:
-  encrypted_report("preflight",{"status":"PREFLIGHT_BLOCKED","stage":stage,"error_class":type(e).__name__,"run_id":RUN,"detail":str(e)[:500] if stage!="source-download" else "Source transfer/checksum failed; no plaintext URL returned."})
-  print("Preflight blocked; zero worker created",flush=True)
-def execute(s,cmd,timeout=30):
- r=s.process.exec(cmd,timeout=timeout)
- if r.exit_code!=0:raise RuntimeError("REMOTE_COMMAND_FAILED")
- return r.result
-def render():
- report={"run_id":RUN,"status":"NOT_STARTED","worker_created":False,"cleanup_verified":False}; stage="gate"; s=None; c=None; name="sealed-render-"+RUN; created_at=None
- if not (ROOT/"ready.json").is_file():
-  encrypted_report("status",report);return
- try:
-  stage="authorization"
-  g=wait_grant("start",600)
-  ready=json.loads((ROOT/"ready.json").read_text())
-  assert g["approved"] is True and g["wallet_free_confirmed"] is True and float(g["wallet_balance"])>65 and g["allow_one_worker"] is True
-  assert g["package_sha256"]==ready["package_sha256"]==sha(ROOT/"files.json")
-  assert g["engine_sha256"]==ready["engine_sha256"]
-  c=Daytona().v0
-  assert not active(c)
-  stage="create-one";created_at=time.monotonic()
-  s=c.create(CreateSandboxFromImageParams(name=name,image="python:3.12-trixie",resources=Resources(cpu=4,memory=8,disk=10),public=False,ephemeral=True,auto_stop_interval=5,auto_delete_interval=0,ttl_minutes=22),timeout=100)
-  report["worker_created"]=True;report["worker_id"]=s.id
-  print("One private worker started",flush=True)
-  stage="direct-SDK-roundtrip"
-  execute(s,"umask 077; mkdir -p /tmp/daytona-task; printf 'native-recording-marker' >/tmp/daytona-task/probe",20)
-  s.fs.upload_file(str(ROOT/"SHA256SUMS"),"/tmp/daytona-task/test-upload",30)
-  s.fs.download_file("/tmp/daytona-task/test-upload",str(ROOT/"test-upload"),30)
-  assert (ROOT/"test-upload").read_bytes()==(ROOT/"SHA256SUMS").read_bytes()
-  s.fs.download_file("/tmp/daytona-task/probe",str(ROOT/"probe"),30)
-  assert (ROOT/"probe").read_bytes()==b"native-recording-marker"
-  print("Tiny SDK roundtrip verified",flush=True)
-  stage="direct-SDK-upload"
-  # Only preflight-verified files. Upload bounded chunks separately.
-  for f in json.loads((ROOT/"files.json").read_text()):
-   n=f["name"]; assert sha(ROOT/n)==f["sha256"]
-   s.fs.upload_file(str(ROOT/n),"/tmp/daytona-task/"+n,100)
-   assert execute(s,"sha256sum /tmp/daytona-task/"+n,30).split()[0]==f["sha256"]
-  s.fs.upload_file(str(ROOT/"SHA256SUMS"),"/tmp/daytona-task/SHA256SUMS",30)
-  print("All private inputs uploaded and verified",flush=True)
-  stage="native-task"
-  remaining=int(17.8*60-(time.monotonic()-created_at));assert remaining>300
-  report["capture_resolution"]="1280x720"
-  try:
-   execute(s,"cd /tmp/daytona-task && tar xzf capture_tools.tgz && timeout "+str(remaining)+" bash native_diagnostic.sh "+str(remaining),remaining+10)
-   report["native_success"]=True
-  except Exception:
-   report["native_success"]=False
-  report["car_complete"]=execute(s,"test -f /tmp/daytona-task/results/car/complete.marker && echo yes || echo no").strip()=="yes"
-  report["marble_complete"]=execute(s,"test -f /tmp/daytona-task/results/marble/complete.marker && echo yes || echo no").strip()=="yes"
-  print("Native task finished; securing exact result",flush=True)
-  stage="direct-SDK-download"
-  # Return only actual capture and small evidence, never raw frames.
-  execute(s,"cd /tmp/daytona-task/results && tar -czf /tmp/daytona-task/result.tar.gz --ignore-failed-read --exclude='*.wav' --exclude='*.avi' --exclude=sheet_frames . && split -b 8M /tmp/daytona-task/result.tar.gz /tmp/daytona-task/outpart-",60)
-  remote_result=execute(s,"sha256sum /tmp/daytona-task/result.tar.gz",30).split()[0]
-  parts=execute(s,"ls -1 /tmp/daytona-task/outpart-*",30).split()
-  with open(ROOT/"result.tar.gz","wb") as f:
-   for name in parts:
-    assert name.startswith("/tmp/daytona-task/outpart-")
-    dest=ROOT/pathlib.Path(name).name
-    s.fs.download_file(name,str(dest),45)
-    f.write(dest.read_bytes())
-  assert sha(ROOT/"result.tar.gz")==remote_result
-  report["result_sha256"]=remote_result
-  report["result_bytes"]=(ROOT/"result.tar.gz").stat().st_size
-  sealed_output((ROOT/"result.tar.gz").read_bytes(),ROOT/"result.enc","result")
-  report["status"]="INTERNAL_DIAGNOSTIC_CAPTURED" if report["car_complete"] and report["marble_complete"] else "PARTIAL_NATIVE_QA_ARCHIVED"
- except Exception as e:
-  report.update(status="BLOCKED",stage=stage,error_class=type(e).__name__,detail=str(e)[:800] if stage not in ("direct-SDK-upload","direct-SDK-download") else "SDK transfer failed.")
- finally:
-  if c is not None and created_at is not None:
+  stage="exact-pack-reconstruction"
+  def join(output,names,digest):
+   with (ROOT/output).open("wb") as out:
+    for name in names:
+     with (ROOT/name).open("rb") as f:shutil.copyfileobj(f,out)
+   assert sha(ROOT/output)==digest
+  join("godot.gz",["engine00","engine01"],"de5d01dc14d9216267d02ec20cd881b7f6b5f71104ad68595a54507b8f610913")
+  join("cedar.pck",["cedar00","cedar01","cedar02"],"47975eaf097e5ae3b87fc8cd7cce0239d0f0346f6c55faff37d434291d261b55")
+  with gzip.open(ROOT/"godot.gz","rb") as f,(ROOT/"godot").open("wb") as out:shutil.copyfileobj(f,out)
+  assert sha(ROOT/"godot")=="282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
+  (ROOT/"godot").chmod(0o700)
+  assert sha(ROOT/"chroma.pck")=="76ebb9beec90273123738690756c495a99e5e4ff2a379b20ca7c14445f1097fd"
+  with tarfile.open(ROOT/"cedar_qa.tgz") as t:
+   members=[x for x in t.getmembers() if "seed45_poses/" in x.name]
+   t.extractall(ROOT,members=members,filter="data")
+  with zipfile.ZipFile(ROOT/"chroma_qa.zip") as z:
+   for name in z.namelist():
+    if name.startswith("actual_states_4/") and name.endswith(".json"):
+     z.extract(name,ROOT)
+  stage="native-stills"
+  (ROOT/"empty").mkdir()
+  env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE="1",LP_NUM_THREADS="4")
+  prefix=["xvfb-run","-a","-s","-screen 0 1280x720x24",str(ROOT/"godot"),"--path",str(ROOT/"empty"),"--rendering-method","gl_compatibility","--resolution","1280x720","--audio-driver","Dummy","--disable-vsync"]
+  spec=[
+   ("cedar","cedar.pck",["--tabletop-v38","--tabletop-art-v384","--gravity","--seed=45","--camera=side","--no-intro","--pine-stills="+str(ROOT/"cedar_rasters"),"--pine-replay-dir="+str(ROOT/"seed45_poses")],["overview","launch","merge","hairpin_one","hairpin_two","settled"]),
+   ("chroma","chroma.pck",["replay","4",str(ROOT/"actual_states_4"),str(ROOT/"chroma_rasters")],["overview","launch","twin","curve","waves","bank","sprint","catch"])
+  ]
+  receipt={"worker_created":False,"inputs_verified":len(names),"source":"actual native raster from exact real capture-mode and source-verified game physics poses","renders":{}}
+  from PIL import Image,ImageDraw
+  for k,pack,args,expected in spec:
+   out=ROOT/(k+"_rasters");out.mkdir()
+   ts=time.monotonic()
+   log=ROOT/(k+"_native.log")
+   cmds=prefix+["--main-pack",str(ROOT/pack)]
+   if k=="chroma":cmds+=["--fixed-fps","30"]
+   cmds+=["--"]+args
    try:
-    # Get exact unique worker by name even if create timed out; never touch another worker.
-    exact=s if s is not None else next((x for x in sandbox_list(c) if x.name==name),None)
-    if exact is not None:c.delete(exact,timeout=75,wait=True)
-    deadline=time.monotonic()+45
-    while time.monotonic()<deadline:
-     if not any(x.name==name for x in sandbox_list(c)):break
-     time.sleep(5)
-    report["cleanup_verified"]=not any(x.name==name for x in sandbox_list(c))
-    report["remaining_active_workers"]=len(active(c))
-   except Exception as e:report["cleanup_error_class"]=type(e).__name__
-  encrypted_report("status",report)
-  print("Bounded worker ended; cleanup "+("verified" if report["cleanup_verified"] else "pending/none"),flush=True)
-if __name__=="__main__":
- {"bootstrap":bootstrap,"preflight":preflight,"render":render}[sys.argv[1]]()
-
+    with log.open("wb") as f:proc=subprocess.run(cmds,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=165 if k=="cedar" else 65)
+    frames={}
+    for p in sorted(out.glob("*.png")):
+     with Image.open(p) as im:assert im.size==(1280,720);im.verify()
+     frames[p.name]={"sha256":sha(p),"bytes":p.stat().st_size}
+    receipt["renders"][k]={"exit":proc.returncode,"elapsed_s":time.monotonic()-ts,"frames":frames,"complete":set(frames)=={n+".png" for n in expected}}
+    sheetnames=expected if k=="cedar" else ["overview","launch","curve","waves","bank","catch"]
+    if all((out/(n+".png")).exists() for n in sheetnames):
+     sheet=Image.new("RGB",(1280,1140),"#22282d");draw=ImageDraw.Draw(sheet)
+     for i,n in enumerate(sheetnames):
+      x=i%2*640;y=i//2*380;sheet.paste(Image.open(out/(n+".png")).resize((640,360)),(x,y+20));draw.text((x+8,y+3),n,fill="white")
+     sheet.save(ROOT/(k+"_contact_sheet.jpg"),quality=94)
+   except Exception as e:receipt["renders"][k]={"error":type(e).__name__,"detail":str(e)[:350]}
+  (ROOT/"raster_receipt.json").write_bytes(canon(receipt))
+  with tarfile.open(ROOT/"native-raster-proof.tar.gz","w:gz") as t:
+   for name in ("cedar_rasters","chroma_rasters","cedar_native.log","chroma_native.log","cedar_contact_sheet.jpg","chroma_contact_sheet.jpg","raster_receipt.json"):
+    if (ROOT/name).exists():t.add(ROOT/name,arcname=name)
+  sealed_output((ROOT/"native-raster-proof.tar.gz").read_bytes(),ROOT/"native-rasters.enc","native-rasters")
+  encrypted_report("preflight",receipt)
+  print("Combined exact native still proof encrypted. No cloud worker.",flush=True)
+ except Exception as e:
+  encrypted_report("preflight",{"status":"BLOCKED","stage":stage,"error_class":type(e).__name__,"detail":str(e)[:500] if stage!="source-download" else "checksum/transfer blocked"})
+if __name__=="__main__":{"bootstrap":bootstrap,"preflight":preflight}[sys.argv[1]]()

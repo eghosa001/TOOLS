@@ -1,56 +1,35 @@
-name: Sealed native Cedar and Chroma internal diagnostic
+name: Sealed Cedar and Chroma exact native raster gate
 on:
   push:
-    branches:
-      - "sealed-v383-chroma-diag-20261227"
-    paths:
-      - ".github/workflows/sealed-native.yml"
-      - "sealed_runner.py"
+    branches: ["sealed-v384-chromav2-raster-20261227"]
+    paths: [".github/workflows/sealed-native.yml","sealed_runner.py"]
 permissions:
   contents: read
 jobs:
-  sealed-task:
+  raster-qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-      - name: Install official SDK and authenticated encryption
-        run: python -m pip install -q "daytona[v0-sdk]==2.20.0" "cryptography>=45" "requests>=2.32"
-      - name: Create ephemeral public handshake
-        run: python sealed_runner.py bootstrap
-      - name: Publish ephemeral public key only
-        uses: actions/upload-artifact@v4
+      - run: python -m pip install -q "cryptography>=45" "requests>=2.32" "Pillow>=11"
+      - run: python sealed_runner.py bootstrap
+      - uses: actions/upload-artifact@v4
         with:
           name: sealed-public-key
           path: ${{ runner.temp }}/sealed-session/runner.pub.pem
           retention-days: 1
-          if-no-files-found: error
-      - name: Read-only SDK and sealed source preflight
+      - name: Draw exact game pose rasters only
         env:
           GH_TOKEN: ${{ github.token }}
-          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
         run: python sealed_runner.py preflight
-      - name: Publish encrypted preflight outcome
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: sealed-preflight
           path: ${{ runner.temp }}/sealed-session/preflight.enc
           retention-days: 1
-          if-no-files-found: error
-      - name: Wait for separately signed authorization then run one bounded worker
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
-        run: python sealed_runner.py render
-      - name: Publish encrypted final outcome only
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: sealed-final
-          path: |
-            ${{ runner.temp }}/sealed-session/status.enc
-            ${{ runner.temp }}/sealed-session/result.enc
-            ${{ runner.temp }}/sealed-session/marble-result.enc
+          name: native-rasters
+          path: ${{ runner.temp }}/sealed-session/native-rasters.enc
           retention-days: 1
-          if-no-files-found: warn
-
+          if-no-files-found: ignore
