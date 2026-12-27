@@ -4,11 +4,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa,padding
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-# Generic sealed, one-worker transport. No user inputs are stored in this repository.
+# Generic sealed native raster-only transport; no worker capability. No user inputs are stored in this repository.
 ROOT=pathlib.Path(os.environ["RUNNER_TEMP"])/"sealed-session"
 ROOT.mkdir(mode=0o700,exist_ok=True)
-SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQVdicWdJdmRuZnJScytWRUwxbXN3TUFRdVg1VEFjNW1GTXl1YXlabkNoZTA9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
-RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF1SjB4eDZZbm9NTzFOZ0xRc1FYZAoweThYQUYwamlib2IxMnR2TlluWEJGaTRHWXF4dldDVXdSeDBWNm9HRDM0TURBdWphWTE5cXpPL1V1NS8xUWE4Cnc3dnVXUHpsT0E3aGRIcWhpYi80NkFJZ0NyM1RhT0ZtVVpxT2gxdlNUVWRqWW1uTkxmWkF4S0FaUEwxUkFsNE0KZ3lRZWVwdEw0a3FmYzhDWVg0Uy9PTlQ1bmtSdVhMSVd6ak43WUNLVExvUU1KaGF0ZVlzTkpZZzF5eVlaSmZ6VwpCc0hKRWtYZjJLeGF5bmsrY3gwTGZOa0lZdFFVNndsVjBHNXJaNy9JV2pQWmlmNXRBUzBRYXl6SWZPNG9veERGCkR1b1ArWGlRMnhtMUh3QXV0SUZuRFJPWnBmbzc1dWwyWTZvakF1aU4xcXIrM1RCeEt1dUZSRCtqUFF3c2dBWEoKU2xvSDBnSWVnMnFBMUpoa2hkU3NIbUlOaG5zVXNYZmVZMWhLZjV4RkltQmhMWUVJb0hwZ0JsekV0SHF4TDRLMwpYeVd2Sms0bncyaVRhTkhlL3l2MlBaN0tNd2NwYnZoZHp3VExMZXcrQ0JHM21GK2VENlZ6aUhCSXdzWm55bXVICklVMWNvQWZIMC85NlpMYU1GSkFicWFGVDNkOUlSQk1CelBBbVdoK2c1b3lsQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
+SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQVlvdEpHencvb25GREFtcFpydUlvZ3lsMGNoOFRPempLNEUzdm1oS042cnc9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
+RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUE2dWp4NmQxYzYyT1hHazZEUExDTQoydnIwVEQwUjFOUWJIcmdSNm1Ra3ZiYnFHL1RUN21kUkZxUmNkL1RhejdaQU1kaVhJOXRnVzBBMjRkSVNGVCs5Ci9XcHFWVUpJREZYU1dCREEyRGhDVTY2bFdjcEZ6TWNyRUc1RFF4R3BBcVRJUkpnMTlRZlppSWwrcG56RHdKU3IKMEFhang5bCtya0JBdjhBNXhPUHFrNWpPVHJ1TjN4Z21uQXVOUzNxRTcxNXJUeFB4TDh4cHRmbnQ0U1VtdERUSgpoNmJGTVVyYmh4cTZhaEpsREhjbGlLMXVLRW90d3MzL1lGekp5ZVZyUHF2aFEyR0VobS91VTI1Q2tBQVF3QlE0ClphRnQwWitUK1liYjA0Q0QzbzFmZVdSYThlZlpYdFJUVUhIZXowMzZ0Z3owOG50cnY1OEZBRWYvcWVyNUo4TnMKS3g1OGx1ekhKL1g2dFkvS09JRHBRazh5K0VYaytCeHd0RFBRNWVpS2pLWDJWQWpuTFJ1QWd4Z0RNZVo2S2FiNgpaVWM3eGkxTGppeWxHN2JBSnkvU2REQnhxaUlYWmVwUUhCR0t2ZFJiSHA5dUZkNWo5OENsM0wxc2xOTFpEeHJhCk93WVpnZ3lQOUk2OVhGUmw2dXlvOTVKMXVFSVE5TDl1MW9WTzVDMGU1d2I3QWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
 RUN=os.environ["GITHUB_RUN_ID"]; REPO=os.environ["GITHUB_REPOSITORY"]; REF=os.environ["GITHUB_REF_NAME"]
 B64=lambda x:base64.b64encode(x).decode()
 UN=lambda x:base64.b64decode(x,validate=True)
@@ -69,84 +69,47 @@ def bootstrap():
  (ROOT/"runner.pem").chmod(0o600)
  (ROOT/"runner.pub.pem").write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
  print("Handshake ready",flush=True)
+
 def preflight():
+ import gzip,shutil,tarfile
  stage="grant"
  try:
   g=wait_grant("input",600)
   stage="source-download"
   names=set()
-  for i,rec in enumerate(g["files"]):
+  for rec in g["files"]:
    name=rec["name"]
    assert name==pathlib.Path(name).name and name not in names
    names.add(name)
    streamed(rec["url"],ROOT/name,rec["size"],rec["sha256"])
-  stage="source-prepare"
-  script=ROOT/"prepare_v37_cascade.py";script.write_bytes(UN(g["prepare_script"]))
-  with open(ROOT/"prepare.log","wb") as log:
-   p=subprocess.run([sys.executable,str(script)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=1100)
-  if p.returncode!=0:raise RuntimeError("Private build blocked: "+(ROOT/"prepare.log").read_text(errors="replace")[-1800:])
-  build=json.loads((ROOT/"build_receipt.json").read_text())
-  stage="durable-archive"
-  def archive_chunks(path,kind):
-   rows=[]
-   with open(path,"rb") as f:
-    for i in range(8):
-     b=f.read(55_000_000)
-     if not b:break
-     n=f"{kind}-{i:02d}"
-     sealed_output(b,ROOT/(n+".enc"),n)
-     rows.append({"kind":n,"size":len(b),"sha256":hashlib.sha256(b).hexdigest()})
-   assert sum(x["size"] for x in rows)==path.stat().st_size
-   return rows
-  build["source_chunks"]=archive_chunks(ROOT/"unified_v37_cascade.tar.gz","unified-source")
-  if build["car_pass"]:build["car_pck_chunks"]=archive_chunks(ROOT/"car_v37.pck","car-pck")
-  if build["cascade_pass"]:build["cascade_pck_chunks"]=archive_chunks(ROOT/"cascade.pck","cascade-pck")
-  proof=(ROOT/"headless_proof.tar.gz").read_bytes()
-  sealed_output(proof,ROOT/"headless-proof.enc","headless-proof")
-  build["headless_proof_sha256"]=hashlib.sha256(proof).hexdigest()
-  build["headless_proof_bytes"]=len(proof)
-  report={"status":"SOURCE_AND_QA_ARCHIVED","run_id":RUN,"inputs_verified":len(names),"build":build,"worker_created":False}
+  stage="native-replay"
+  with (ROOT/"godot.gz").open("wb") as out:
+   for name in ("engine00","engine01"):
+    with (ROOT/name).open("rb") as src:shutil.copyfileobj(src,out)
+  assert sha(ROOT/"godot.gz")=="de5d01dc14d9216267d02ec20cd881b7f6b5f71104ad68595a54507b8f610913"
+  with gzip.open(ROOT/"godot.gz","rb") as f,(ROOT/"godot").open("wb") as out:shutil.copyfileobj(f,out)
+  assert sha(ROOT/"godot")=="282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
+  (ROOT/"godot").chmod(0o700)
+  with tarfile.open(ROOT/"proof.tgz") as t:t.extractall(ROOT,filter="data")
+  (ROOT/"empty").mkdir();(ROOT/"rasters").mkdir()
+  env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE="1",LP_NUM_THREADS="4")
+  args=["xvfb-run","-a","-s","-screen 0 1280x720x24",str(ROOT/"godot"),"--path",str(ROOT/"empty"),"--rendering-method","gl_compatibility","--resolution","1280x720","--audio-driver","Dummy","--disable-vsync","--main-pack",str(ROOT/"cascade.pck"),"--","replay","4",str(ROOT/"poses"),str(ROOT/"rasters")]
+  ts=time.monotonic()
+  with (ROOT/"native.log").open("wb") as log:
+   proc=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=120)
+  from PIL import Image
+  frames={}
+  for f in sorted((ROOT/"rasters").glob("*.png")):
+   with Image.open(f) as im:assert im.size==(1280,720);im.verify()
+   frames[f.name]={"sha256":sha(f),"bytes":f.stat().st_size}
+  expected={n+".png" for n in ["overview","launch","peg","switchback","spiral","catch"]}
+  report={"worker_created":False,"exit":proc.returncode,"elapsed_s":time.monotonic()-ts,"expected_complete":set(frames)==expected,"frames":frames,"source":"native raster of exact saved physics transforms"}
+  (ROOT/"raster_receipt.json").write_bytes(canon(report))
+  with tarfile.open(ROOT/"native_rasters.tar.gz","w:gz") as t:
+   for name in ("rasters","native.log","raster_receipt.json"):t.add(ROOT/name,arcname=name)
+  sealed_output((ROOT/"native_rasters.tar.gz").read_bytes(),ROOT/"native-rasters.enc","native-rasters")
   encrypted_report("preflight",report)
-  (ROOT/"ready.json").write_bytes(canon({"car_pass":build["car_pass"],"cascade_pass":build["cascade_pass"]}))
-  print("Source/PCK and headless QA encrypted; no worker",flush=True)
+  print("Native raster proof encrypted. No cloud worker.",flush=True)
  except Exception as e:
-  encrypted_report("preflight",{"status":"PREFLIGHT_BLOCKED","stage":stage,"error_class":type(e).__name__,"run_id":RUN,"detail":str(e)[:1600] if stage!="source-download" else "Source transfer/checksum failed; no plaintext URL returned."})
-  print("Preflight blocked; zero worker created",flush=True)
-def preview():
- if not (ROOT/"ready.json").is_file():return
- import shutil,tarfile
- from PIL import Image
- ready=json.loads((ROOT/"ready.json").read_text())
- status={"worker_created":False}
- env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE="1",LP_NUM_THREADS="4",XDG_DATA_HOME=str(ROOT/"data"),XDG_CONFIG_HOME=str(ROOT/"config"),XDG_CACHE_HOME=str(ROOT/"cache"))
- prefix=["xvfb-run","-a","-s","-screen 0 1280x720x24",str(ROOT/"godot"),"--path",str(ROOT/"empty"),"--rendering-method","gl_compatibility","--resolution","1280x720","--audio-driver","Dummy","--disable-vsync"]
- for name in ("car","cascade"):
-  if not ready.get(name+"_pass"):
-   status[name]="not attempted: headless gate failed";continue
-  out=ROOT/(name+"_rasters");out.mkdir(exist_ok=True)
-  if name=="car":
-   argv=prefix+["--main-pack",str(ROOT/"car_v37.pck"),"--","--pine-ridge","--pine-authored","--pine-native-optimized","--pine-natural-pbr","--pine-diorama-v36","--pine-finish-runoff-v37","--gravity","--seed=48","--camera=side","--no-intro","--pine-stills="+str(out),"--pine-replay-dir="+str(ROOT/"car_poses")]
-   expected={"first_crossing.png","catch_bay.png","settled.png"}
-  else:
-   argv=prefix+["--main-pack",str(ROOT/"cascade.pck"),"--","replay","4",str(ROOT/"cascade_poses"),str(out)]
-   expected={"launch.png","peg.png","switchback.png","spiral.png","catch.png"}
-  log=ROOT/(name+"_native_raster.log")
-  try:
-   began=time.monotonic()
-   with log.open("wb") as f:
-    result=subprocess.run(["timeout","180"]+argv,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=195)
-   frames=[]
-   for p in sorted(out.glob("*.png")):
-    with Image.open(p) as im:assert im.size==(1280,720);im.verify()
-    frames.append(p.name)
-   status[name]={"exit":result.returncode,"elapsed":time.monotonic()-began,"frames":frames,"all_expected":set(frames)==expected,"source":"real native raster of exact saved headless physics poses; still only"}
-  except Exception as e:status[name]={"error":type(e).__name__,"detail":str(e)[:500]}
- (ROOT/"raster_receipt.json").write_bytes(canon(status))
- with tarfile.open(ROOT/"native_rasters.tar.gz","w:gz") as t:
-  t.add(ROOT/"raster_receipt.json",arcname="raster_receipt.json")
-  for name in ("car","cascade"):
-   if (ROOT/(name+"_rasters")).exists():t.add(ROOT/(name+"_rasters"),arcname=name+"_rasters")
-   if (ROOT/(name+"_native_raster.log")).exists():t.add(ROOT/(name+"_native_raster.log"),arcname=name+"_native_raster.log")
- sealed_output((ROOT/"native_rasters.tar.gz").read_bytes(),ROOT/"native-rasters.enc","native-rasters")
-if __name__=="__main__":
- {"bootstrap":bootstrap,"preflight":preflight,"preview":preview}[sys.argv[1]]()
+  encrypted_report("preflight",{"status":"BLOCKED","stage":stage,"error_class":type(e).__name__,"detail":str(e)[:500] if stage!="source-download" else "checksum/transfer blocked"})
+if __name__=="__main__":{"bootstrap":bootstrap,"preflight":preflight}[sys.argv[1]]()
