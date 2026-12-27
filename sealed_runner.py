@@ -1,144 +1,120 @@
-import base64, hashlib, json, os, pathlib, secrets, stat, struct, subprocess, sys, time, traceback, urllib.parse
+import base64,hashlib,json,os,pathlib,struct,subprocess,time,secrets,tarfile,zipfile,gzip,shutil,urllib.parse
 import requests
 from cryptography.hazmat.primitives.asymmetric import rsa,padding
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
-# Generic sealed visual proof only. No worker capability. No user inputs are stored in this repository.
-ROOT=pathlib.Path(os.environ["RUNNER_TEMP"])/"sealed-session"
-ROOT.mkdir(mode=0o700,exist_ok=True)
-SIGN=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQVJGRkhPWm8zelk1YWI0SHc2TDQ0My9aQnUvM0xqcjVpc2pLa2h3VFpoNEU9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo="))
-RECIP=serialization.load_pem_public_key(base64.b64decode("LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFydDluRGJ4bTN2WFdsb1pGSWdTTAp2ZFJlQm9vUW1aVzRGRUUyREJBbXZtQ2xnN3ZpZ1hqYjZjQTRZaHV5WFM1M0s1eVlXc3JUOUs2UU8vdmV3WkJ1Ck01dFVRakt0QWxVSFdHcmowVzBJSGpKbDN4MW5nY21Vd2JTbjFYdjErQzVPUGVQT29DbE13Ym9USGhDbjM3L3UKaVlvZElGdFlCN1IvMWRia1FlNXUyQW9iK1VLWE1TQVhJcTErM2RienV2SUVSRFg4QWNiVTBPMElJMzk1WXZaOApmbEJIVGZoam5jT1N2OUxBb1ZreUFFWDJRUkt0NmtpcFBPYnk0Zm4waUlXaU5rRGJSaHpRRmFYc09Tb0FlL1djCjJqT0Y2SkI3UnNmT2RCdnBBaUh3ZG5uYTd3WDZxeTdoTVp3VUxONC9ZUTgwY204R0dRd1FzaGV5dGdzWDhFbWcKZGg4ay9Cb0xZZlRSdUUvemtDc3lqb2dsM2pMOGZHZGFCcWtMbk0yUWRTZmNMZzNEOTNlVU5LMDRhM3IrUHpZOAp1U1NNSG5HWXFIUWNncTJuZTRBaFFHY1pha0VwZUtwY3VxTnZjbTdFUXF5M3ZHMzIwbUpITlhqaVQ1a0JFUjNWClpmOWVGVU40YTdvU0l3YURuV3kxcVhuZjdTb2UxRzdrb3dobVBIdFBybWlIQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=="))
-RUN=os.environ["GITHUB_RUN_ID"]; REPO=os.environ["GITHUB_REPOSITORY"]; REF=os.environ["GITHUB_REF_NAME"]
-B64=lambda x:base64.b64encode(x).decode()
-UN=lambda x:base64.b64decode(x,validate=True)
+from PIL import Image,ImageDraw
+ROOT=pathlib.Path(os.environ['RUNNER_TEMP'])/'sealed-session';ROOT.mkdir(mode=0o700,exist_ok=True)
+SIGN=serialization.load_pem_public_key(base64.b64decode('LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQURuSTFhK2VlRUtGRzVSeGdwZGxETmFMNkc4cktQTXlTZnhzMHh6REEzQmc9Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo='))
+RECIP=serialization.load_pem_public_key(base64.b64decode('LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFtdGoxV0ZoamVqSktkT2pZRmlTUwpwZHZrT0o1KzZHUmQ3aFJkWGdGYlI2T2ozU0FNUnRBOUZBTVFMeit5d2lKUHF1bzRIZ3JiNHRhNlEwV1c0WUhWCmZ0dTg2WlFoS0VVZ0hPSjQvdjlPeUdhMk5OdmdJTmZtU1pGUW44aTdPSHN2MVZhMDhuNWVpeUFIclg0WSsySVAKaFptN1JxMmc4cUpnbkwyaXhhanZPU1lWSFdKWW9HNlZrUytyM09uVXRCT3N4cE5SblFvSUJZTGZJUjF4b29OVwpqQXFqTVpYS2k4U2lJN2lsRDVPS0ZGTksrQUVXb3h6cGd6eXJ2ek1qbjhvaTZuZzFPa2ZoZC9SWE1LbUpHMnZnCkY1WWlaaFRNbEV5TDRIK1RrWkRHL0o3Z29MQ25JdG5YZjRrMnR6bTRoWmZwZGNCdnZYb0FIOEVOQXlSVjV4WXYKd2xGL2xzTkEvUWlmZGJDV2l2TW9WcFVhaDZGK2hmTHY1TjJiZVVBbWZYOFJTZGVTaTJVS2wyRFNSM2xZV2dmYgpyd1hvQlNrNERQYXZlWlppYzFuN3NXZ1ZKb2xIWitCT3h0czA0dE1HTHgrVy9mRkMrdWVFRjdzclN5UHNKNlJsCk1aR1FIWDVQSWJaWlFrQm1VeUlzTWlHbGdNVXQreStscWlobzQrRHZsRmcvQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=='))
+RUN=os.environ['GITHUB_RUN_ID']; REPO=os.environ['GITHUB_REPOSITORY']; REF=os.environ['GITHUB_REF_NAME']
 OAEP=padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)
-def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":")).encode()
-def sha(path):
+def canon(x):return json.dumps(x,sort_keys=True,separators=(',',':')).encode()
+def sha(p):
  h=hashlib.sha256()
- with open(path,"rb") as f:
-  for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
+ with open(p,'rb') as f:
+  for b in iter(lambda:f.read(1048576),b''):h.update(b)
  return h.hexdigest()
-def sealed_output(data,dest,kind):
- key=secrets.token_bytes(32);nonce=secrets.token_bytes(12);aad=("sealed-output:"+RUN+":"+kind).encode()
- wrapped=RECIP.encrypt(key,OAEP);cipher=AESGCM(key).encrypt(nonce,data,aad)
- # Binary: magic, length of wrapped key, key, nonce, 2-byte AAD length, AAD, ciphertext+tag
- pathlib.Path(dest).write_bytes(b"SLD1"+struct.pack(">H",len(wrapped))+wrapped+nonce+struct.pack(">H",len(aad))+aad+cipher)
-def encrypted_report(name,obj):
- sealed_output(canon(obj),ROOT/(name+".enc"),name)
-def decrypt_grant(env,kind):
- data={k:env[k] for k in ("wrapped","nonce","cipher","aad")}
- SIGN.verify(UN(env["sig"]),canon(data))
- aad=data["aad"].encode()
- assert aad==("sealed-grant:"+RUN+":"+kind).encode()
- priv=serialization.load_pem_private_key((ROOT/"runner.pem").read_bytes(),password=None)
- grant=json.loads(AESGCM(priv.decrypt(UN(data["wrapped"]),OAEP)).decrypt(UN(data["nonce"]),UN(data["cipher"]),aad))
- assert grant["run_id"]==RUN and grant["kind"]==kind and time.time()<grant["expires"]
- return grant
-def wait_grant(kind,seconds):
- path="sealed_"+kind+".json"
- url="https://api.github.com/repos/"+REPO+"/contents/"+path
- deadline=time.monotonic()+seconds
- headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","Cache-Control":"no-cache"}
+def seal(data,dest,kind):
+ key=secrets.token_bytes(32);nonce=secrets.token_bytes(12);aad=('sealed-output:'+RUN+':'+kind).encode()
+ wrapped=RECIP.encrypt(key,OAEP)
+ pathlib.Path(dest).write_bytes(b'SLD1'+struct.pack('>H',len(wrapped))+wrapped+nonce+struct.pack('>H',len(aad))+aad+AESGCM(key).encrypt(nonce,data,aad))
+def getgrant():
+ url='https://api.github.com/repos/'+REPO+'/contents/sealed_input.json';deadline=time.monotonic()+600
  while time.monotonic()<deadline:
-  r=requests.get(url,headers=headers,params={"ref":REF},timeout=15)
+  r=requests.get(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Cache-Control':'no-cache'},params={'ref':REF},timeout=15)
   if r.status_code==200:
-   env=json.loads(base64.b64decode(r.json()["content"]))
-   return decrypt_grant(env,kind)
-  if r.status_code==403 or r.status_code==429:
-   raise RuntimeError("GITHUB_RATE_OR_ACCESS_LIMIT")
-  if r.status_code!=404:raise RuntimeError("GRANT_FETCH_UNEXPECTED_HTTP")
+   env=json.loads(base64.b64decode(r.json()['content']));data={k:env[k] for k in ['wrapped','nonce','cipher','aad']}
+   SIGN.verify(base64.b64decode(env['sig']),canon(data))
+   aad=env['aad'].encode();assert aad==('sealed-grant:'+RUN+':input').encode()
+   priv=serialization.load_pem_private_key((ROOT/'runner.pem').read_bytes(),None)
+   g=json.loads(AESGCM(priv.decrypt(base64.b64decode(env['wrapped']),OAEP)).decrypt(base64.b64decode(env['nonce']),base64.b64decode(env['cipher']),aad))
+   assert g['run_id']==RUN and g['kind']=='input' and time.time()<g['expires']
+   return g
+  if r.status_code!=404:raise RuntimeError('GRANT_FETCH_'+str(r.status_code))
   time.sleep(6)
- raise TimeoutError("GRANT_WAIT_EXPIRED")
-def streamed(url,path,size,digest):
- assert urllib.parse.urlsplit(url).scheme=="https"
- size=int(size);assert 0<size<=160*1024*1024
- h=hashlib.sha256(); n=0
- with requests.get(url,stream=True,timeout=(20,90)) as r:
-  if r.status_code!=200:raise RuntimeError("SOURCE_HTTP_"+str(r.status_code))
-  with open(path,"wb") as f:
-   for x in r.iter_content(1024*1024):
-    if not x:continue
-    n+=len(x)
-    if n>size:raise RuntimeError("SOURCE_SIZE_EXCEEDED")
-    f.write(x);h.update(x)
- assert n==size and h.hexdigest()==digest
-
-def bootstrap():
+ raise TimeoutError('GRANT_WAIT_EXPIRED')
+def streamed(rec):
+ name=rec['name'];assert pathlib.Path(name).name==name and urllib.parse.urlsplit(rec['url']).scheme=='https'
+ size=int(rec['size']);assert 0<size<160*1024*1024
+ p=ROOT/name;h=hashlib.sha256();n=0
+ with requests.get(rec['url'],stream=True,timeout=(20,90)) as r:
+  if r.status_code!=200:raise RuntimeError('SOURCE_HTTP_'+str(r.status_code))
+  with p.open('wb') as f:
+   for b in r.iter_content(1048576):
+    if not b:continue
+    n+=len(b);assert n<=size;f.write(b);h.update(b)
+ assert n==size and h.hexdigest()==rec['sha256']
+def join(out,names,digest):
+ with (ROOT/out).open('wb') as o:
+  for n in names:
+   with (ROOT/n).open('rb') as f:shutil.copyfileobj(f,o)
+ assert sha(ROOT/out)==digest
+def boot():
  key=rsa.generate_private_key(public_exponent=65537,key_size=3072)
- (ROOT/"runner.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
- (ROOT/"runner.pem").chmod(0o600)
- (ROOT/"runner.pub.pem").write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
- print("Handshake ready",flush=True)
-def preflight():
- import gzip,shutil,tarfile,zipfile
- stage="grant"
+ (ROOT/'runner.pem').write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));(ROOT/'runner.pem').chmod(0o600)
+ (ROOT/'runner.pub.pem').write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+def prepare():
+ g=getgrant()
+ for rec in g['files']:streamed(rec)
+ (ROOT/'manifest.json').write_bytes(canon({'verified_files':len(g['files']),'engine_sha':g['engine_sha'],'engine_pack_sha':g['engine_pack_sha'],'source_pack_sha':g['source_pack_sha'],'baseline_race_sha':g['baseline_race_sha']}))
+ join('engine.gz',['engine00','engine01'],g['engine_pack_sha'])
+ with gzip.open(ROOT/'engine.gz','rb') as f,(ROOT/'godot').open('wb') as out:shutil.copyfileobj(f,out)
+ assert sha(ROOT/'godot')==g['engine_sha'];(ROOT/'godot').chmod(0o700);(ROOT/'empty').mkdir()
+def draw(kind):
+ t=time.monotonic();out=ROOT/(kind+'_rasters');out.mkdir()
+ receipt={'worker_created':False,'kind':kind,'complete':False}
+ log=ROOT/(kind+'_native.log')
+ env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',LP_NUM_THREADS='4')
+ prefix=['xvfb-run','-a','-s','-screen 0 1280x720x24',str(ROOT/'godot'),'--rendering-method','gl_compatibility','--resolution','1280x720','--audio-driver','Dummy','--disable-vsync']
  try:
-  g=wait_grant("input",600)
-  stage="source-download"
-  names=set()
-  for rec in g["files"]:
-   name=rec["name"]
-   assert name==pathlib.Path(name).name and name not in names
-   names.add(name)
-   streamed(rec["url"],ROOT/name,rec["size"],rec["sha256"])
-  stage="exact-pack-reconstruction"
-  def join(output,names,digest):
-   with (ROOT/output).open("wb") as out:
-    for name in names:
-     with (ROOT/name).open("rb") as f:shutil.copyfileobj(f,out)
-   assert sha(ROOT/output)==digest
-  join("godot.gz",["engine00","engine01"],"de5d01dc14d9216267d02ec20cd881b7f6b5f71104ad68595a54507b8f610913")
-  join("cedar.pck",["cedar00","cedar01","cedar02"],"47975eaf097e5ae3b87fc8cd7cce0239d0f0346f6c55faff37d434291d261b55")
-  with gzip.open(ROOT/"godot.gz","rb") as f,(ROOT/"godot").open("wb") as out:shutil.copyfileobj(f,out)
-  assert sha(ROOT/"godot")=="282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
-  (ROOT/"godot").chmod(0o700)
-  assert sha(ROOT/"chroma.pck")=="76ebb9beec90273123738690756c495a99e5e4ff2a379b20ca7c14445f1097fd"
-  with tarfile.open(ROOT/"cedar_qa.tgz") as t:
-   members=[x for x in t.getmembers() if "seed45_poses/" in x.name]
-   t.extractall(ROOT,members=members,filter="data")
-  with zipfile.ZipFile(ROOT/"chroma_qa.zip") as z:
-   for name in z.namelist():
-    if name.startswith("actual_states_4/") and name.endswith(".json"):
-     z.extract(name,ROOT)
-  stage="native-stills"
-  (ROOT/"empty").mkdir()
-  env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE="1",LP_NUM_THREADS="4")
-  prefix=["xvfb-run","-a","-s","-screen 0 1280x720x24",str(ROOT/"godot"),"--path",str(ROOT/"empty"),"--rendering-method","gl_compatibility","--resolution","1280x720","--audio-driver","Dummy","--disable-vsync"]
-  spec=[
-   ("cedar","cedar.pck",["--tabletop-v38","--tabletop-art-v384","--gravity","--seed=45","--camera=side","--no-intro","--pine-stills="+str(ROOT/"cedar_rasters"),"--pine-replay-dir="+str(ROOT/"seed45_poses")],["overview","launch","merge","hairpin_one","hairpin_two","settled"]),
-   ("chroma","chroma.pck",["replay","4",str(ROOT/"actual_states_4"),str(ROOT/"chroma_rasters")],["overview","launch","twin","curve","waves","bank","sprint","catch"])
-  ]
-  receipt={"worker_created":False,"inputs_verified":len(names),"source":"actual native raster from exact real capture-mode and source-verified game physics poses","renders":{}}
-  from PIL import Image,ImageDraw
-  for k,pack,args,expected in spec:
-   out=ROOT/(k+"_rasters");out.mkdir()
-   ts=time.monotonic()
-   log=ROOT/(k+"_native.log")
-   cmds=prefix+["--main-pack",str(ROOT/pack)]
-   if k=="chroma":cmds+=["--fixed-fps","30"]
-   cmds+=["--"]+args
-   try:
-    with log.open("wb") as f:proc=subprocess.run(cmds,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=165 if k=="cedar" else 65)
-    frames={}
-    for p in sorted(out.glob("*.png")):
-     with Image.open(p) as im:assert im.size==(1280,720);im.verify()
-     frames[p.name]={"sha256":sha(p),"bytes":p.stat().st_size}
-    receipt["renders"][k]={"exit":proc.returncode,"elapsed_s":time.monotonic()-ts,"frames":frames,"complete":set(frames)=={n+".png" for n in expected}}
-    sheetnames=expected if k=="cedar" else ["overview","launch","curve","waves","bank","catch"]
-    if all((out/(n+".png")).exists() for n in sheetnames):
-     sheet=Image.new("RGB",(1280,1140),"#22282d");draw=ImageDraw.Draw(sheet)
-     for i,n in enumerate(sheetnames):
-      x=i%2*640;y=i//2*380;sheet.paste(Image.open(out/(n+".png")).resize((640,360)),(x,y+20));draw.text((x+8,y+3),n,fill="white")
-     sheet.save(ROOT/(k+"_contact_sheet.jpg"),quality=94)
-   except Exception as e:receipt["renders"][k]={"error":type(e).__name__,"detail":str(e)[:350]}
-  (ROOT/"raster_receipt.json").write_bytes(canon(receipt))
-  with tarfile.open(ROOT/"native-raster-proof.tar.gz","w:gz") as t:
-   for name in ("cedar_rasters","chroma_rasters","cedar_native.log","chroma_native.log","cedar_contact_sheet.jpg","chroma_contact_sheet.jpg","raster_receipt.json"):
-    if (ROOT/name).exists():t.add(ROOT/name,arcname=name)
-  sealed_output((ROOT/"native-raster-proof.tar.gz").read_bytes(),ROOT/"native-rasters.enc","native-rasters")
-  encrypted_report("preflight",receipt)
-  print("Combined exact native still proof encrypted. No cloud worker.",flush=True)
- except Exception as e:
-  encrypted_report("preflight",{"status":"BLOCKED","stage":stage,"error_class":type(e).__name__,"detail":str(e)[:500] if stage!="source-download" else "checksum/transfer blocked"})
-if __name__=="__main__":{"bootstrap":bootstrap,"preflight":preflight}[sys.argv[1]]()
+  if kind=='chroma':
+   with zipfile.ZipFile(ROOT/'chroma_qa.zip') as z:
+    files=[n for n in z.namelist() if n.startswith('actual_states_8/') and n.endswith('.json')]
+    assert len(files)==8
+    for n in files:z.extract(n,ROOT)
+   expect=['overview','launch','twin','curve','waves','bank','sprint','catch']
+   cmd=prefix+['--path',str(ROOT/'empty'),'--main-pack',str(ROOT/'chroma.pck'),'--fixed-fps','30','--','replay','8',str(ROOT/'actual_states_8'),str(out)]
+  else:
+   m=json.loads((ROOT/'manifest.json').read_bytes())
+   join('source.tgz',['src00','src01','src02','src03','src04'],m['source_pack_sha'])
+   with tarfile.open(ROOT/'source.tgz') as z:
+    z.extractall(ROOT,members=(x for x in z.getmembers() if x.name.startswith('gravity-racing/')),filter='data')
+   proj=ROOT/'gravity-racing';assert sha(proj/'race.gd')==m['baseline_race_sha']
+   # Restore exact project overlay and both shader assets; no other changes.
+   for name in ['v383.tgz','v384.tgz','v391.tgz']:
+    with tarfile.open(ROOT/name) as z:
+     for x in z.getmembers():
+      if x.isfile() and (pathlib.Path(x.name).name in ('race.gd','tabletop_plastic.gdshader','tabletop_plastic_v384.gdshader','tabletop_hill_v39.gdshader')):
+       dest=proj/pathlib.Path(x.name).name
+       dest.write_bytes(z.extractfile(x).read())
+      if name=='v391.tgz' and x.isfile() and '/seed45/poses/' in x.name:
+       d=ROOT/'cedar_poses';d.mkdir(exist_ok=True);(d/pathlib.Path(x.name).name).write_bytes(z.extractfile(x).read())
+   with (ROOT/'import.log').open('wb') as f:
+    p=subprocess.run([str(ROOT/'godot'),'--headless','--path',str(proj),'--editor','--import','--quit'],stdout=f,stderr=subprocess.STDOUT,timeout=210)
+   assert p.returncode==0
+   expect=['overview','launch','merge','hairpin_one','hairpin_two','settled']
+   cmd=prefix+['--path',str(proj),'--','--tabletop-v38','--tabletop-v39','--gravity','--seed=45','--camera=side','--no-intro','--pine-stills='+str(out),'--pine-replay-dir='+str(ROOT/'cedar_poses')]
+  with log.open('wb') as f:p=subprocess.run(cmd,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=150 if kind=='cedar' else 65)
+  frames={}
+  for x in sorted(out.glob('*.png')):
+   with Image.open(x) as im:assert im.size==(1280,720);im.verify()
+   frames[x.name]={'sha256':sha(x),'bytes':x.stat().st_size}
+  receipt.update(exit=p.returncode,frames=frames,complete=set(frames)=={n+'.png' for n in expect},elapsed_s=time.monotonic()-t)
+  names=expect if kind=='cedar' else ['overview','launch','curve','waves','bank','catch']
+  if all((out/(n+'.png')).exists() for n in names):
+   sheet=Image.new('RGB',(1280,1140),'#22282d');d=ImageDraw.Draw(sheet)
+   for i,n in enumerate(names):
+    x=i%2*640;y=i//2*380;sheet.paste(Image.open(out/(n+'.png')).resize((640,360)),(x,y+20));d.text((x+8,y+3),n,fill='white')
+   sheet.save(ROOT/(kind+'_contact_sheet.jpg'),quality=94)
+ except Exception as ex:receipt.update(error=type(ex).__name__,detail=str(ex)[:300])
+ (ROOT/(kind+'_receipt.json')).write_bytes(canon(receipt))
+ arc=ROOT/(kind+'_proof.tgz')
+ with tarfile.open(arc,'w:gz') as z:
+  for n in [kind+'_rasters',kind+'_native.log',kind+'_contact_sheet.jpg',kind+'_receipt.json']+(['import.log'] if kind=='cedar' else []):
+   if (ROOT/n).exists():z.add(ROOT/n,arcname=n)
+ seal(arc.read_bytes(),ROOT/(kind+'.enc'),kind)
+ print('Encrypted '+kind+' native proof ready.',flush=True)
+if __name__=='__main__':
+ import sys
+ {'boot':boot,'prepare':prepare,'chroma':lambda:draw('chroma'),'cedar':lambda:draw('cedar')}[sys.argv[1]]()

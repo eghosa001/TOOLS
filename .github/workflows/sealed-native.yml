@@ -1,35 +1,35 @@
-name: Sealed Cedar and Chroma exact native raster gate
+name: Sealed native raster proof
 on:
   push:
-    branches: ["sealed-v384-chromav2-raster-20261227"]
+    branches: ["sealed-v391-chromav3-raster-20261227"]
     paths: [".github/workflows/sealed-native.yml","sealed_runner.py"]
 permissions:
   contents: read
 jobs:
-  raster-qa:
+  native:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - run: python -m pip install -q "cryptography>=45" "requests>=2.32" "Pillow>=11"
-      - run: python sealed_runner.py bootstrap
+      - run: python sealed_runner.py boot
       - uses: actions/upload-artifact@v4
         with:
           name: sealed-public-key
           path: ${{ runner.temp }}/sealed-session/runner.pub.pem
           retention-days: 1
-      - name: Draw exact game pose rasters only
+      - run: python sealed_runner.py prepare
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python sealed_runner.py preflight
+      - run: python sealed_runner.py chroma
       - uses: actions/upload-artifact@v4
         with:
-          name: sealed-preflight
-          path: ${{ runner.temp }}/sealed-session/preflight.enc
+          name: chroma-proof
+          path: ${{ runner.temp }}/sealed-session/chroma.enc
           retention-days: 1
+      - run: python sealed_runner.py cedar
       - uses: actions/upload-artifact@v4
         with:
-          name: native-rasters
-          path: ${{ runner.temp }}/sealed-session/native-rasters.enc
+          name: cedar-proof
+          path: ${{ runner.temp }}/sealed-session/cedar.enc
           retention-days: 1
-          if-no-files-found: ignore
