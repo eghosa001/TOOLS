@@ -1,0 +1,144 @@
+name: Sealed native source and raster QA
+on:
+  push:
+    branches:
+      - "sealed-native-v36-durable-20261227"
+    paths:
+      - ".github/workflows/sealed-native.yml"
+      - "sealed_runner.py"
+permissions:
+  contents: read
+jobs:
+  sealed-source-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install authenticated encryption and build prerequisites
+        run: python -m pip install -q "cryptography>=45" "requests>=2.32" "numpy==2.3.5" "Pillow>=11"
+      - name: Create ephemeral public handshake
+        run: python sealed_runner.py bootstrap
+      - name: Publish ephemeral public key only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-public-key
+          path: ${{ runner.temp }}/sealed-session/runner.pub.pem
+          retention-days: 1
+          if-no-files-found: error
+      - name: Verify private sources, build and compare exact native states
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python sealed_runner.py preflight
+      - name: Publish encrypted exact headless receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-preflight
+          path: ${{ runner.temp }}/sealed-session/preflight.enc
+          retention-days: 1
+          if-no-files-found: error
+      - name: Publish encrypted headless evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-proof
+          path: ${{ runner.temp }}/sealed-session/headless-proof.enc
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Archive encrypted unified-source-00
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-source-00
+          path: ${{ runner.temp }}/sealed-session/unified-source-00.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted unified-source-01
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-source-01
+          path: ${{ runner.temp }}/sealed-session/unified-source-01.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted unified-source-02
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-source-02
+          path: ${{ runner.temp }}/sealed-session/unified-source-02.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted unified-source-03
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-source-03
+          path: ${{ runner.temp }}/sealed-session/unified-source-03.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted unified-source-04
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-source-04
+          path: ${{ runner.temp }}/sealed-session/unified-source-04.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted unified-source-05
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-source-05
+          path: ${{ runner.temp }}/sealed-session/unified-source-05.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted native-pck-00
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pck-00
+          path: ${{ runner.temp }}/sealed-session/native-pck-00.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted native-pck-01
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pck-01
+          path: ${{ runner.temp }}/sealed-session/native-pck-01.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted native-pck-02
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pck-02
+          path: ${{ runner.temp }}/sealed-session/native-pck-02.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted native-pck-03
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pck-03
+          path: ${{ runner.temp }}/sealed-session/native-pck-03.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Archive encrypted native-pck-04
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pck-04
+          path: ${{ runner.temp }}/sealed-session/native-pck-04.enc
+          retention-days: 1
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Separately capture up to two genuine native raster frames
+        run: python sealed_runner.py preview
+      - name: Publish encrypted actual native preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-preview
+          path: |
+            ${{ runner.temp }}/sealed-session/native-preview.enc
+            ${{ runner.temp }}/sealed-session/native-preview-error.enc
+          retention-days: 1
+          if-no-files-found: ignore
