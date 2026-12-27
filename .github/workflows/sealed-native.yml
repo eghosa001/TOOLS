@@ -1,7 +1,7 @@
-name: Sealed Cascade V2 raster proof (no worker)
+name: Sealed Cascade V2.1 targeted raster proof (no worker)
 on:
   push:
-    branches: ["sealed-cascade-v2-raster-20261227"]
+    branches: ["sealed-cascade-v21-gate-20261227"]
     paths: [".github/workflows/sealed-native.yml","sealed_runner.py"]
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
           name: sealed-public-key
           path: ${{ runner.temp }}/sealed-session/runner.pub.pem
           retention-days: 1
-      - name: Render six exact native snapshots
+      - name: Render two exact native snapshots
         env:
           GH_TOKEN: ${{ github.token }}
         run: python sealed_runner.py preflight

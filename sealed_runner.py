@@ -93,7 +93,7 @@ def preflight():
   with tarfile.open(ROOT/"proof.tgz") as t:t.extractall(ROOT,filter="data")
   (ROOT/"empty").mkdir();(ROOT/"rasters").mkdir()
   env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE="1",LP_NUM_THREADS="4")
-  args=["xvfb-run","-a","-s","-screen 0 1280x720x24",str(ROOT/"godot"),"--path",str(ROOT/"empty"),"--rendering-method","gl_compatibility","--resolution","1280x720","--audio-driver","Dummy","--disable-vsync","--main-pack",str(ROOT/"cascade.pck"),"--","replay","4",str(ROOT/"poses"),str(ROOT/"rasters")]
+  args=["xvfb-run","-a","-s","-screen 0 1280x720x24",str(ROOT/"godot"),"--path",str(ROOT/"empty"),"--rendering-method","gl_compatibility","--resolution","1280x720","--audio-driver","Dummy","--disable-vsync","--main-pack",str(ROOT/"cascade.pck"),"--","replay","4",str(ROOT/"poses_v21"),str(ROOT/"rasters")]
   ts=time.monotonic()
   with (ROOT/"native.log").open("wb") as log:
    proc=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=120)
@@ -102,7 +102,7 @@ def preflight():
   for f in sorted((ROOT/"rasters").glob("*.png")):
    with Image.open(f) as im:assert im.size==(1280,720);im.verify()
    frames[f.name]={"sha256":sha(f),"bytes":f.stat().st_size}
-  expected={n+".png" for n in ["overview","launch","peg","switchback","spiral","catch"]}
+  expected={n+".png" for n in ["overview","catch"]}
   report={"worker_created":False,"exit":proc.returncode,"elapsed_s":time.monotonic()-ts,"expected_complete":set(frames)==expected,"frames":frames,"source":"native raster of exact saved physics transforms"}
   (ROOT/"raster_receipt.json").write_bytes(canon(report))
   with tarfile.open(ROOT/"native_rasters.tar.gz","w:gz") as t:
