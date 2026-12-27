@@ -1,14 +1,14 @@
 name: Sealed native raster proof
 on:
   push:
-    branches: ["sealed-v392-chromav31-final-gate-20261227"]
+    branches: ["sealed-cedar-v393-art-final-20261227"]
     paths: [".github/workflows/sealed-native.yml","sealed_runner.py"]
 permissions:
   contents: read
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - run: python -m pip install -q "cryptography>=45" "requests>=2.32" "Pillow>=11"
@@ -21,18 +21,6 @@ jobs:
       - run: python sealed_runner.py prepare
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: python sealed_runner.py chroma
-      - uses: actions/upload-artifact@v4
-        with:
-          name: chroma-proof
-          path: ${{ runner.temp }}/sealed-session/chroma.enc
-          retention-days: 1
-      - run: python sealed_runner.py physics
-      - uses: actions/upload-artifact@v4
-        with:
-          name: physics-proof
-          path: ${{ runner.temp }}/sealed-session/physics.enc
-          retention-days: 1
       - run: python sealed_runner.py cedar
       - uses: actions/upload-artifact@v4
         with:
